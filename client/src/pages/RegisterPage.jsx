@@ -82,7 +82,20 @@ export default function RegisterPage() {
         {/* Top Header: PlacePro Logo & Lamp Status */}
         <div className="lamp-left-header">
           <PlaceProLogo size="md" color="#FBBF24" dark variant="auth" />
-          <div className={`lamp-status-indicator ${isLampOn ? 'on' : 'off'}`}>
+          <div
+            className={`lamp-status-indicator ${isLampOn ? 'on' : 'off'}`}
+            onClick={toggleLamp}
+            role="button"
+            tabIndex={0}
+            aria-label={isLampOn ? 'Turn lamp off' : 'Turn lamp on'}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                toggleLamp();
+              }
+            }}
+            title={isLampOn ? 'Click to turn OFF' : 'Click to turn ON'}
+          >
             <span className="lamp-status-dot" />
             <span>{isLampOn ? 'LIGHT ON' : 'LIGHT OFF'}</span>
           </div>
@@ -182,31 +195,31 @@ export default function RegisterPage() {
 
               {error && <div className="form-error">{error}</div>}
 
-              <form onSubmit={handleSubmit}>
+              <form onSubmit={handleSubmit} noValidate>
                 <div className="form-group" style={{ marginBottom: 11 }}>
                   <label className="form-label" htmlFor="reg-name" style={{ marginBottom: 4, fontSize: 12 }}>Full Name</label>
-                  <input id="reg-name" name="name" type="text" className="form-input" placeholder="Arjun Sharma" value={form.name} onChange={handleChange} required autoComplete="name" style={{ padding: '8px 12px', fontSize: 13 }} />
+                  <input id="reg-name" name="name" type="text" className="form-input" placeholder="Arjun Sharma" value={form.name} onChange={handleChange} autoComplete="name" style={{ padding: '8px 12px', fontSize: 13 }} />
                 </div>
                 <div className="form-group" style={{ marginBottom: 11 }}>
                   <label className="form-label" htmlFor="reg-email" style={{ marginBottom: 4, fontSize: 12 }}>Email</label>
-                  <input id="reg-email" name="email" type="email" className="form-input" placeholder="name@university.edu" value={form.email} onChange={handleChange} required autoComplete="email" style={{ padding: '8px 12px', fontSize: 13 }} />
+                  <input id="reg-email" name="email" type="email" className="form-input" placeholder="name@university.edu" value={form.email} onChange={handleChange} autoComplete="email" style={{ padding: '8px 12px', fontSize: 13 }} />
                 </div>
                 <div className="form-group" style={{ marginBottom: 11 }}>
                   <label className="form-label" htmlFor="reg-password" style={{ marginBottom: 4, fontSize: 12 }}>Password</label>
-                  <input id="reg-password" name="password" type="password" className="form-input" placeholder="········" value={form.password} onChange={handleChange} required autoComplete="new-password" style={{ padding: '8px 12px', fontSize: 13 }} />
+                  <input id="reg-password" name="password" type="password" className="form-input" placeholder="········" value={form.password} onChange={handleChange} autoComplete="new-password" style={{ padding: '8px 12px', fontSize: 13 }} />
                 </div>
                 <div className="form-group" style={{ marginBottom: 11 }}>
                   <label className="form-label" htmlFor="reg-college" style={{ marginBottom: 4, fontSize: 12 }}>College / University</label>
-                  <input id="reg-college" name="college" type="text" className="form-input" placeholder="IIT Delhi" value={form.college} onChange={handleChange} required style={{ padding: '8px 12px', fontSize: 13 }} />
+                  <input id="reg-college" name="college" type="text" className="form-input" placeholder="IIT Delhi" value={form.college} onChange={handleChange} style={{ padding: '8px 12px', fontSize: 13 }} />
                 </div>
                 <div className="form-row" style={{ gap: 10, marginBottom: 12 }}>
                   <div className="form-group" style={{ marginBottom: 0 }}>
                     <label className="form-label" htmlFor="reg-branch" style={{ marginBottom: 4, fontSize: 12 }}>Branch</label>
-                    <input id="reg-branch" name="branch" type="text" className="form-input" placeholder="Computer Science" value={form.branch} onChange={handleChange} required style={{ padding: '8px 12px', fontSize: 13 }} />
+                    <input id="reg-branch" name="branch" type="text" className="form-input" placeholder="Computer Science" value={form.branch} onChange={handleChange} style={{ padding: '8px 12px', fontSize: 13 }} />
                   </div>
                   <div className="form-group" style={{ marginBottom: 0 }}>
                     <label className="form-label" htmlFor="reg-gradYear" style={{ marginBottom: 4, fontSize: 12 }}>Grad Year</label>
-                    <input id="reg-gradYear" name="gradYear" type="text" className="form-input" placeholder="2027" value={form.gradYear} onChange={handleChange} required style={{ padding: '8px 12px', fontSize: 13 }} />
+                    <input id="reg-gradYear" name="gradYear" type="text" className="form-input" placeholder="2027" value={form.gradYear} onChange={handleChange} style={{ padding: '8px 12px', fontSize: 13 }} />
                   </div>
                 </div>
                 <button type="submit" className="btn-primary" disabled={loading} style={{ marginTop: 8 }}>
@@ -238,31 +251,31 @@ export default function RegisterPage() {
 
           {error && <div className="form-error">{error}</div>}
 
-          <form onSubmit={handleSubmit}>
+          <form onSubmit={handleSubmit} noValidate>
             <div className="form-group">
               <label className="form-label" htmlFor="m-reg-name">Full Name</label>
-              <input id="m-reg-name" name="name" type="text" className="form-input" placeholder="Arjun Sharma" value={form.name} onChange={handleChange} required autoComplete="name" />
+              <input id="m-reg-name" name="name" type="text" className="form-input" placeholder="Arjun Sharma" value={form.name} onChange={handleChange} autoComplete="name" />
             </div>
             <div className="form-group">
               <label className="form-label" htmlFor="m-reg-email">Email</label>
-              <input id="m-reg-email" name="email" type="email" className="form-input" placeholder="name@university.edu" value={form.email} onChange={handleChange} required autoComplete="email" />
+              <input id="m-reg-email" name="email" type="email" className="form-input" placeholder="name@university.edu" value={form.email} onChange={handleChange} autoComplete="email" />
             </div>
             <div className="form-group">
               <label className="form-label" htmlFor="m-reg-password">Password</label>
-              <input id="m-reg-password" name="password" type="password" className="form-input" placeholder="········" value={form.password} onChange={handleChange} required autoComplete="new-password" />
+              <input id="m-reg-password" name="password" type="password" className="form-input" placeholder="········" value={form.password} onChange={handleChange} autoComplete="new-password" />
             </div>
             <div className="form-group">
               <label className="form-label" htmlFor="m-reg-college">College / University</label>
-              <input id="m-reg-college" name="college" type="text" className="form-input" placeholder="IIT Delhi" value={form.college} onChange={handleChange} required />
+              <input id="m-reg-college" name="college" type="text" className="form-input" placeholder="IIT Delhi" value={form.college} onChange={handleChange} />
             </div>
             <div className="form-row">
               <div className="form-group">
                 <label className="form-label" htmlFor="m-reg-branch">Branch</label>
-                <input id="m-reg-branch" name="branch" type="text" className="form-input" placeholder="Computer Science" value={form.branch} onChange={handleChange} required />
+                <input id="m-reg-branch" name="branch" type="text" className="form-input" placeholder="Computer Science" value={form.branch} onChange={handleChange} />
               </div>
               <div className="form-group">
                 <label className="form-label" htmlFor="m-reg-gradYear">Grad Year</label>
-                <input id="m-reg-gradYear" name="gradYear" type="text" className="form-input" placeholder="2027" value={form.gradYear} onChange={handleChange} required />
+                <input id="m-reg-gradYear" name="gradYear" type="text" className="form-input" placeholder="2027" value={form.gradYear} onChange={handleChange} />
               </div>
             </div>
             <button type="submit" className="btn-primary" disabled={loading} style={{ marginTop: 8 }}>
