@@ -51,16 +51,18 @@ export const login = async (req, res) => {
     return res.status(400).json({ message: 'Email and password are required.' });
   }
 
+  const cleanEmail = email.trim().toLowerCase();
+
   try {
     // 1. Try to find user in Prisma database
     let user = await prisma.user.findUnique({
-      where: { email },
+      where: { email: cleanEmail },
     });
 
     // 2. Fallback to users.json if not yet in DB
     if (!user) {
       const backupUsers = readUsersBackup();
-      const backupUser = backupUsers.find((u) => u.email === email);
+      const backupUser = backupUsers.find((u) => u.email.toLowerCase() === cleanEmail);
       if (backupUser) {
         const isMatch = await verifyPassword(password, backupUser.password);
         if (isMatch) {
@@ -148,14 +150,19 @@ export const register = async (req, res) => {
     return res.status(400).json({ message: 'All fields are required.' });
   }
 
+  const cleanEmail = email.trim().toLowerCase();
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  if (!emailRegex.test(email)) {
+  if (!emailRegex.test(cleanEmail)) {
     return res.status(400).json({ message: 'Invalid email address.' });
+  }
+
+  if (password.length < 6) {
+    return res.status(400).json({ message: 'Password must be at least 6 characters long.' });
   }
 
   try {
     const existing = await prisma.user.findUnique({
-      where: { email },
+      where: { email: cleanEmail },
     });
 
     if (existing) {
@@ -168,7 +175,7 @@ export const register = async (req, res) => {
     const newUser = await prisma.user.create({
       data: {
         id: newUserId,
-        email,
+        email: cleanEmail,
         password: hashedPassword,
         role: 'student',
         name,

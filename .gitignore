@@ -1,0 +1,24 @@
+# Dependencies
+node_modules/
+server/node_modules/
+client/node_modules/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+!server/.env.example
+
+# SQLite databases & backups
+*.db
+*.db-journal
+*.db-wal
+*.db.sqlite.backup
+server/prisma/*.db*
+
+# Build outputs & logs
+dist/
+client/dist/
+*.log
+.DS_Store
+

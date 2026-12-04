@@ -90,7 +90,20 @@ export default function LoginPage() {
         {/* Top Header: PlacePro Logo & Lamp Status */}
         <div className="lamp-left-header">
           <PlaceProLogo size="md" color="#FBBF24" dark variant="auth" />
-          <div className={`lamp-status-indicator ${isLampOn ? 'on' : 'off'}`}>
+          <div
+            className={`lamp-status-indicator ${isLampOn ? 'on' : 'off'}`}
+            onClick={toggleLamp}
+            role="button"
+            tabIndex={0}
+            aria-label={isLampOn ? 'Turn lamp off' : 'Turn lamp on'}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                toggleLamp();
+              }
+            }}
+            title={isLampOn ? 'Click to turn OFF' : 'Click to turn ON'}
+          >
             <span className="lamp-status-dot" />
             <span>{isLampOn ? 'LIGHT ON' : 'LIGHT OFF'}</span>
           </div>
@@ -189,7 +202,7 @@ export default function LoginPage() {
 
               {error && <div className="form-error">{error}</div>}
 
-              <form onSubmit={handleSubmit}>
+              <form onSubmit={handleSubmit} noValidate>
                 <div className="form-group">
                   <label className="form-label" htmlFor="login-email">Email</label>
                   <input
@@ -199,7 +212,6 @@ export default function LoginPage() {
                     placeholder="name@university.edu"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    required
                     autoComplete="email"
                   />
                 </div>
@@ -213,7 +225,6 @@ export default function LoginPage() {
                     placeholder="········"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    required
                     autoComplete="current-password"
                   />
                 </div>
@@ -269,7 +280,7 @@ export default function LoginPage() {
 
           {error && <div className="form-error">{error}</div>}
 
-          <form onSubmit={handleSubmit}>
+          <form onSubmit={handleSubmit} noValidate>
             <div className="form-group">
               <label className="form-label" htmlFor="m-login-email">Email</label>
               <input
@@ -279,7 +290,6 @@ export default function LoginPage() {
                 placeholder="name@university.edu"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                required
                 autoComplete="email"
               />
             </div>
@@ -293,7 +303,6 @@ export default function LoginPage() {
                 placeholder="········"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                required
                 autoComplete="current-password"
               />
             </div>

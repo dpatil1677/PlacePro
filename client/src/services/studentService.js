@@ -1,8 +1,10 @@
+import { authService } from './authService';
+
 // Student API service — all calls use the Vite proxy (/api → http://localhost:5001)
 const BASE = `${import.meta.env.VITE_API_URL}/api/student`;
 
 function getAuthHeaders() {
-  const token = localStorage.getItem('pp_token');
+  const token = authService.getToken();
   return {
     'Content-Type': 'application/json',
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
