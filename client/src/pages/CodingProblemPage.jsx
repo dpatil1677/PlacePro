@@ -6,6 +6,9 @@ import { codingApi } from '../services/studentService';
 import Editor from '@monaco-editor/react';
 import '../styles/student.css';
 
+// Keep false until the server runs code in an isolated sandbox (see server/routes/studentRoutes.js)
+const CODE_EXECUTION_ENABLED = false;
+
 const LANGUAGES = ['javascript', 'python', 'java'];
 
 function diffClass(d) {
@@ -251,13 +254,19 @@ export default function CodingProblemPage() {
               </div>
             )}
 
+            {!CODE_EXECUTION_ENABLED && (
+              <div role="status" style={{ padding: '10px 16px', fontSize: 13, color: '#92400e', background: '#fffbeb', borderTop: '1px solid #fde68a' }}>
+                Running and submitting code is temporarily unavailable. You can still read the problems.
+              </div>
+            )}
+
             {/* Actions */}
             <div className="code-action-row">
               <button
                 className="btn-outline"
                 style={{ flex: 1 }}
                 onClick={handleRun}
-                disabled={running}
+                disabled={!CODE_EXECUTION_ENABLED || running}
               >
                 <Play size={14} /> {running ? 'Running...' : 'Run Code'}
               </button>
@@ -265,7 +274,7 @@ export default function CodingProblemPage() {
                 className="btn-primary"
                 style={{ flex: 1 }}
                 onClick={handleSubmit}
-                disabled={submitting}
+                disabled={!CODE_EXECUTION_ENABLED || submitting}
               >
                 <Upload size={14} /> {submitting ? 'Submitting...' : 'Submit'}
               </button>
