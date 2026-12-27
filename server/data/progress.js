@@ -1,18 +1,18 @@
 // Mock progress data — replace with PostgreSQL aggregation queries later
 
-const ACHIEVEMENTS_LIST = [
-  { id: 'first_steps', title: 'First Steps', icon: '👣', desc: 'Complete your profile', unlocked: false },
+export const ACHIEVEMENTS_LIST = [
+  { id: 'first_steps', title: 'First Steps', icon: '👣', desc: 'Add your college, branch and batch', unlocked: false },
   { id: 'code_warrior', title: 'Code Warrior', icon: '⚔️', desc: 'Solve 10 coding problems', unlocked: false },
   { id: 'interview_ready', title: 'Interview Ready', icon: '🎤', desc: 'Complete 5 interview sessions', unlocked: false },
-  { id: 'resume_rockstar', title: 'Resume Rockstar', icon: '📄', desc: 'Build a complete resume', unlocked: false },
+  { id: 'resume_rockstar', title: 'Resume Rockstar', icon: '📄', desc: 'Reach 80% resume progress', unlocked: false },
   { id: 'streak_master', title: 'Streak Master', icon: '🔥', desc: 'Maintain a 7-day streak', unlocked: false },
-  { id: 'perfect_score', title: 'Perfect Score', icon: '💯', desc: 'Score 100% on any test', unlocked: false },
+  { id: 'perfect_score', title: 'Perfect Score', icon: '💯', desc: 'Score 100% on any aptitude test', unlocked: false },
   { id: 'placement_ready', title: 'Placement Ready', icon: '🏆', desc: 'Reach 80% readiness', unlocked: false },
-  { id: 'speed_demon', title: 'Speed Demon', icon: '⚡', desc: 'Complete a test in half the time', unlocked: false },
-  { id: 'company_expert', title: 'Company Expert', icon: '🏢', desc: 'Study 5 company profiles', unlocked: false },
+  { id: 'speed_demon', title: 'Speed Demon', icon: '⚡', desc: 'Finish 3 aptitude tests in one day', unlocked: false },
+  { id: 'company_expert', title: 'Company Expert', icon: '🏢', desc: 'Apply to 5 placement drives', unlocked: false },
   { id: 'knowledge_base', title: 'Knowledge Base', icon: '📚', desc: 'Complete 20 aptitude tests', unlocked: false },
-  { id: 'the_grind', title: 'The Grind', icon: '💪', desc: 'Practice for 30 days', unlocked: false },
-  { id: 'early_bird', title: 'Early Bird', icon: '🐦', desc: 'Start preparation 6 months before placements', unlocked: false },
+  { id: 'the_grind', title: 'The Grind', icon: '💪', desc: 'Practice on 30 different days', unlocked: false },
+  { id: 'early_bird', title: 'Early Bird', icon: '🐦', desc: 'Practice before 8 AM', unlocked: false },
 ];
 
 const ROADMAP = [

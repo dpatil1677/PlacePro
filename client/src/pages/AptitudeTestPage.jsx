@@ -212,6 +212,23 @@ export default function AptitudeTestPage() {
           </div>
         </div>
 
+        {/* Question picker: one numbered circle per question */}
+        <div className="test-q-dots" role="tablist" aria-label="Questions">
+          {test.questions.map((q, i) => (
+            <button
+              type="button"
+              key={i}
+              role="tab"
+              aria-selected={i === currentQ}
+              className={`test-q-dot ${i === currentQ ? 'current' : answers[q.id] !== undefined ? 'answered' : ''}`}
+              onClick={() => setCurrentQ(i)}
+              title={`Question ${i + 1}`}
+            >
+              {i + 1}
+            </button>
+          ))}
+        </div>
+
         {/* Navigation */}
         <div className="test-nav-row">
           <button
@@ -221,17 +238,6 @@ export default function AptitudeTestPage() {
           >
             <ChevronLeft size={16} /> Previous
           </button>
-
-          <div className="test-q-dots">
-            {test.questions.map((_, i) => (
-              <div
-                key={i}
-                className={`test-q-dot ${i === currentQ ? 'current' : answers[test.questions[i].id] !== undefined ? 'answered' : ''}`}
-                onClick={() => setCurrentQ(i)}
-                title={`Q${i + 1}`}
-              />
-            ))}
-          </div>
 
           {currentQ < totalQ - 1 ? (
             <button

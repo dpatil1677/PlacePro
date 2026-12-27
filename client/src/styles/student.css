@@ -544,28 +544,40 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 12px;
 }
+.test-nav-row > button { flex: 1 1 0; justify-content: center; max-width: 220px; min-height: 44px; }
 
 .test-q-dots {
   display: flex;
-  gap: 6px;
+  flex-direction: row;
   flex-wrap: wrap;
-  flex: 1;
   justify-content: center;
+  gap: 8px;
+  margin: 4px 0 18px;
 }
 
 .test-q-dot {
-  width: 10px;
-  height: 10px;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 auto;
   border-radius: 50%;
-  background: #e5e7eb;
+  border: 1.5px solid #e5e7eb;
+  background: #ffffff;
+  color: #6b7280;
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
   cursor: pointer;
-  transition: background 0.15s;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
 }
 
-.test-q-dot.answered { background: #0062ff; }
-.test-q-dot.current  { background: #0B1224; }
+.test-q-dot:hover { border-color: #0062ff; color: #0062ff; }
+.test-q-dot.answered { background: #e8f0ff; border-color: #0062ff; color: #0062ff; }
+.test-q-dot.current  { background: #0062ff; border-color: #0062ff; color: #ffffff; }
 
 /* Result */
 .test-result-card {
@@ -2277,4 +2289,121 @@
 .page-header-right svg,
 .practice-btn svg {
   flex-shrink: 0;
+}
+
+/* Achievements: description, progress and unlocked state */
+.achievements-count {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 700;
+  color: rgba(255,255,255,0.6);
+  background: rgba(255,255,255,0.08);
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+.achievement-card { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
+.achievement-desc { font-size: 10.5px; line-height: 1.35; color: rgba(255,255,255,0.35); }
+.achievement-card.unlocked .achievement-desc { color: rgba(255,255,255,0.6); }
+.achievement-card.unlocked { box-shadow: 0 0 0 1px rgba(0,98,255,0.35), 0 6px 18px rgba(0,98,255,0.18); }
+.achievement-status {
+  margin-top: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #4ade80;
+}
+.achievement-progress { width: 100%; margin-top: 6px; }
+.achievement-progress-bar { height: 4px; border-radius: 4px; background: rgba(255,255,255,0.08); overflow: hidden; }
+.achievement-progress-bar span { display: block; height: 100%; background: #3b82f6; border-radius: 4px; }
+.achievement-progress-text { margin-top: 3px; font-size: 10px; color: rgba(255,255,255,0.4); }
+
+/* ── Interview results ── */
+.ir-page { max-width: 860px; margin: 0 auto; }
+.ir-header { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+.ir-title { font-size: 24px; font-weight: 800; color: #0B1224; margin: 2px 0 0; }
+.ir-subtitle { font-size: 13px; color: #6b7280; margin-top: 4px; }
+.ir-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.ir-hero {
+  background: linear-gradient(135deg, #0b1f4d 0%, #0042c7 55%, #0062ff 100%);
+  border-radius: 18px;
+  padding: 28px;
+  color: #fff;
+  box-shadow: 0 12px 30px rgba(0, 66, 199, 0.25);
+  margin-bottom: 20px;
+}
+.ir-hero-score { display: flex; align-items: center; gap: 28px; flex-wrap: wrap; }
+.ir-ring-wrap { position: relative; width: 132px; height: 132px; flex: 0 0 auto; }
+.ir-ring-label { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.ir-ring-number { font-size: 38px; font-weight: 900; line-height: 1; }
+.ir-ring-number small { font-size: 16px; font-weight: 700; margin-left: 1px; }
+.ir-ring-caption { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.7; margin-top: 4px; }
+.ir-ring circle { fill: none; }
+.ir-ring-track { stroke: rgba(255,255,255,0.15); }
+.ir-ring-value { stroke-linecap: round; transition: stroke-dashoffset 0.8s ease; }
+.ir-ring.good .ir-ring-value { stroke: #4ade80; }
+.ir-ring.ok .ir-ring-value { stroke: #fbbf24; }
+.ir-ring.low .ir-ring-value { stroke: #f87171; }
+.ir-q-score .ir-ring-track { stroke: #eef0f4; }
+
+.ir-chip { display: inline-block; padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+.ir-hero .ir-chip.good { background: rgba(74,222,128,0.18); color: #bbf7d0; }
+.ir-hero .ir-chip.ok { background: rgba(251,191,36,0.18); color: #fde68a; }
+.ir-hero .ir-chip.low { background: rgba(248,113,113,0.2); color: #fecaca; }
+.ir-hero-stats { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.ir-stat {
+  background: rgba(255,255,255,0.1);
+  border: 1px solid rgba(255,255,255,0.14);
+  border-radius: 12px;
+  padding: 10px 16px;
+  min-width: 92px;
+  font-size: 11px;
+  color: rgba(255,255,255,0.72);
+  display: flex; flex-direction: column; gap: 2px;
+}
+.ir-stat span { font-size: 20px; font-weight: 800; color: #fff; }
+
+.ir-hero-feedback { margin-top: 22px; padding-top: 20px; border-top: 1px solid rgba(255,255,255,0.15); }
+.ir-summary { display: flex; gap: 10px; align-items: flex-start; background: rgba(255,255,255,0.1); border-radius: 12px; padding: 12px 16px; font-size: 14px; line-height: 1.5; }
+.ir-summary svg { flex: 0 0 auto; margin-top: 2px; color: #fde68a; }
+.ir-tips-title { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.7; margin: 16px 0 8px; }
+.ir-tips { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.ir-tips li { display: flex; gap: 10px; align-items: flex-start; font-size: 13.5px; line-height: 1.5; color: rgba(255,255,255,0.92); }
+.ir-tips svg { flex: 0 0 auto; margin-top: 3px; color: #93c5fd; }
+
+.ir-questions { display: grid; gap: 14px; }
+.ir-q { background: #fff; border: 1px solid #e5e7eb; border-radius: 16px; padding: 22px 24px; box-shadow: 0 1px 3px rgba(0,0,0,0.04); }
+.ir-q-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; }
+.ir-q-num { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #0062ff; background: #eef4ff; padding: 5px 10px; border-radius: 999px; }
+.ir-q-score { position: relative; width: 46px; height: 46px; }
+.ir-q-score span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; color: #0B1224; }
+.ir-q-text { font-size: 16px; font-weight: 700; color: #0B1224; line-height: 1.45; margin: 0 0 14px; }
+.ir-answer { background: #f8fafc; border: 1px solid #eef0f4; border-radius: 12px; padding: 12px 16px; margin-bottom: 12px; }
+.ir-answer p { margin: 4px 0 0; font-size: 14px; color: #374151; line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
+.ir-answer.empty { background: #fef2f2; border-color: #fee2e2; color: #b91c1c; font-size: 13px; }
+.ir-label { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #9ca3af; }
+.ir-verdict { display: inline-flex; gap: 8px; align-items: center; font-size: 13px; font-weight: 600; padding: 8px 12px; border-radius: 10px; margin-bottom: 10px; }
+.ir-verdict.good { background: #ecfdf5; color: #047857; }
+.ir-verdict.ok { background: #fffbeb; color: #b45309; }
+.ir-verdict.low { background: #fef2f2; color: #b91c1c; }
+.ir-q-tips { margin: 0 0 14px; padding-left: 20px; display: grid; gap: 5px; }
+.ir-q-tips li { font-size: 13px; color: #4b5563; line-height: 1.5; }
+.ir-bars { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; padding-top: 14px; border-top: 1px solid #f1f2f5; }
+.ir-bar-top { display: flex; justify-content: space-between; font-size: 12px; color: #6b7280; margin-bottom: 6px; }
+.ir-bar-top strong { color: #0B1224; }
+.ir-bar-track { height: 6px; background: #eef0f4; border-radius: 6px; overflow: hidden; }
+.ir-bar-track span { display: block; height: 100%; border-radius: 6px; }
+.ir-bar-track span.good { background: #10b981; }
+.ir-bar-track span.ok { background: #f59e0b; }
+.ir-bar-track span.low { background: #ef4444; }
+.ir-footer { text-align: center; margin: 24px 0 8px; }
+.ir-footer .btn-primary { display: inline-flex; }
+
+@media (max-width: 640px) {
+  .ir-hero { padding: 20px; }
+  .ir-hero-score { gap: 18px; }
+  .ir-q { padding: 18px; }
+  .ir-actions { width: 100%; }
+  .ir-actions .btn-outline { flex: 1 1 auto; justify-content: center; }
 }

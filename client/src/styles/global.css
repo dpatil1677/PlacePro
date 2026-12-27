@@ -198,3 +198,31 @@ img {
   border-radius: var(--radius-full);
 }
 ::-webkit-scrollbar-thumb:hover { background: #d1d5db; }
+
+/* Shared button base. Each page stylesheet sets its own colours; this makes sure
+   every button has room around its text, whichever stylesheets are loaded. */
+.btn-primary,
+.btn-outline,
+.btn-secondary,
+.btn-red-outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 18px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+.btn-outline,
+.btn-secondary {
+  background: #ffffff;
+  color: #0B1224;
+  border: 1.5px solid #e5e7eb;
+}
+.btn-primary:disabled,
+.btn-outline:disabled,
+.btn-secondary:disabled { opacity: 0.55; cursor: not-allowed; transform: none; box-shadow: none; }

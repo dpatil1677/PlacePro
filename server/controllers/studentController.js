@@ -57,6 +57,7 @@ import {
   updateProgressByUserId as updateBackupProgress,
   DEFAULT_ROADMAP,
   DEFAULT_ACHIEVEMENTS,
+  ACHIEVEMENTS_LIST,
 } from '../data/progress.js';
 
 // ── Dashboard ──────────────────────────────────────────────
@@ -928,18 +929,55 @@ export async function getProgress(req, res) {
   res.json(getBackupProgress(req.user.id));
 }
 
+// Achievements are worked out from the student's real activity every time,
+// so they unlock as soon as the work is done. Each one reports its progress.
 export async function getAchievements(req, res) {
-  try {
-    const p = await prisma.progress.findUnique({
-      where: { userId: req.user.id },
-    });
-    if (p && p.achievements) {
-      return res.json(JSON.parse(p.achievements));
-    }
-  } catch (e) {
-    console.error('getAchievements error:', e);
+  const userId = req.user.id;
+  const [user, progress, solved, interviews, aptitude, submissions, applications] = await Promise.all([
+    prisma.user.findUnique({ where: { id: userId }, select: { college: true, branch: true, gradYear: true } }),
+    prisma.progress.findUnique({ where: { userId }, select: { readinessScore: true, resumeProgress: true } }),
+    prisma.solvedProblem.count({ where: { userId } }),
+    prisma.interviewSession.findMany({ where: { userId }, select: { completedAt: true } }),
+    prisma.aptitudeResult.findMany({ where: { userId }, select: { date: true, score: true } }),
+    prisma.codingSubmission.findMany({ where: { userId }, select: { submittedAt: true } }),
+    prisma.application.count({ where: { userId } }),
+  ]);
+
+  const times = [...aptitude.map((a) => a.date), ...submissions.map((s) => s.submittedAt), ...interviews.map((i) => i.completedAt)];
+  const days = [...new Set(times.map(istDay))].sort();
+  let longestStreak = 0;
+  let run = 0;
+  for (let i = 0; i < days.length; i++) {
+    const gap = i === 0 ? null : (new Date(days[i]) - new Date(days[i - 1])) / 86400000;
+    run = gap === 1 ? run + 1 : 1;
+    longestStreak = Math.max(longestStreak, run);
   }
-  res.json(getBackupAchievements(req.user.id));
+  const testsPerDay = {};
+  for (const a of aptitude) testsPerDay[istDay(a.date)] = (testsPerDay[istDay(a.date)] || 0) + 1;
+  const istHour = (d) => new Date(new Date(d).getTime() + IST_MS).getUTCHours();
+
+  const profileFields = [user?.college, user?.branch, user?.gradYear].filter((v) => String(v || '').trim()).length;
+  const measures = {
+    first_steps: [profileFields, 3],
+    code_warrior: [solved, 10],
+    interview_ready: [interviews.length, 5],
+    resume_rockstar: [progress?.resumeProgress || 0, 80],
+    streak_master: [longestStreak, 7],
+    perfect_score: [aptitude.some((a) => a.score >= 100) ? 1 : 0, 1],
+    placement_ready: [progress?.readinessScore || 0, 80],
+    speed_demon: [Math.max(0, ...Object.values(testsPerDay)), 3],
+    company_expert: [applications, 5],
+    knowledge_base: [aptitude.length, 20],
+    the_grind: [days.length, 30],
+    early_bird: [times.some((t) => istHour(t) < 8) ? 1 : 0, 1],
+  };
+
+  res.json(
+    ACHIEVEMENTS_LIST.map((a) => {
+      const [current, target] = measures[a.id] || [0, 1];
+      return { ...a, current: Math.min(current, target), target, unlocked: current >= target };
+    })
+  );
 }
 
 // ── Student Drives & Applications ─────────────────────────

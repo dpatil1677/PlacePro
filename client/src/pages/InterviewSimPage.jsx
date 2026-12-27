@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import {
   ChevronLeft, ChevronRight, Send, CheckCircle,
   Mic, MicOff, Volume2, BarChart2, RotateCcw, Download,
+  Lightbulb, Sparkles, MessageSquare, TrendingUp,
 } from 'lucide-react';
 import StudentLayout from '../components/StudentLayout';
 import { interviewApi } from '../services/studentService';
@@ -344,136 +345,138 @@ export default function InterviewSimPage() {
     const overallScore = fb.overallScore || sessionResult.score || 0;
     const scoredAnswers = sessionResult.answers || [];
 
-    const scoreColor = overallScore >= 75 ? '#10b981' : overallScore >= 50 ? '#f59e0b' : '#ef4444';
-    const scoreLabel = overallScore >= 75 ? 'Excellent' : overallScore >= 50 ? 'Good' : overallScore >= 30 ? 'Fair' : 'Needs Work';
+    const tone = (v) => (v >= 75 ? 'good' : v >= 50 ? 'ok' : 'low');
+    const scoreLabel = overallScore >= 75 ? 'Excellent' : overallScore >= 50 ? 'Good' : overallScore >= 30 ? 'Fair' : 'Needs work';
+    const answeredCount = scoredAnswers.filter((a) => (a.answer || '').trim()).length;
+    const breakdown = Object.values(fb.breakdown || {});
+    const restart = () => { setStep(STEPS.INTRO); setCurrentQ(0); setAnswers([]); setCurrentAnswer(''); };
+
+    // Circular score meter
+    const Ring = ({ value, size, stroke }) => {
+      const r = (size - stroke) / 2;
+      const c = 2 * Math.PI * r;
+      return (
+        <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className={`ir-ring ${tone(value)}`} aria-hidden="true">
+          <circle cx={size / 2} cy={size / 2} r={r} strokeWidth={stroke} className="ir-ring-track" />
+          <circle
+            cx={size / 2} cy={size / 2} r={r} strokeWidth={stroke} className="ir-ring-value"
+            strokeDasharray={c} strokeDashoffset={c * (1 - Math.min(100, Math.max(0, value)) / 100)}
+            transform={`rotate(-90 ${size / 2} ${size / 2})`}
+          />
+        </svg>
+      );
+    };
 
     return (
       <StudentLayout>
-        <div style={{ maxWidth: 760, margin: '0 auto' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
-            <h1 style={{ fontSize: 22, fontWeight: 800, color: '#0B1224' }}>Interview Results</h1>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <button className="btn-outline" style={{ fontSize: 12, padding: '6px 14px', display: 'flex', alignItems: 'center', gap: 4 }} onClick={handleDownloadReport}>
-                <Download size={13} /> Download Report
-              </button>
-              <button className="btn-outline" style={{ fontSize: 12, padding: '6px 14px' }} onClick={() => { setStep(STEPS.INTRO); setCurrentQ(0); setAnswers([]); setCurrentAnswer(''); }}>
-                <RotateCcw size={13} /> Retry
-              </button>
-              <button className="btn-outline" style={{ fontSize: 12, padding: '6px 14px' }} onClick={() => navigate('/student/interview')}>
-                <ChevronLeft size={13} /> All Topics
-              </button>
+        <div className="ir-page">
+          <div className="ir-header">
+            <div>
+              <div className="page-section-label">MOCK INTERVIEW</div>
+              <h1 className="ir-title">Interview Results</h1>
+              {topic?.title && <div className="ir-subtitle">{topic.title}</div>}
+            </div>
+            <div className="ir-actions">
+              <button className="btn-outline" onClick={handleDownloadReport}><Download size={14} /> Download Report</button>
+              <button className="btn-outline" onClick={restart}><RotateCcw size={14} /> Retry</button>
+              <button className="btn-outline" onClick={() => navigate('/student/interview')}><ChevronLeft size={14} /> All Topics</button>
             </div>
           </div>
 
-          {/* Score card */}
-          <div className="sp-card" style={{ background: 'linear-gradient(135deg, #0062ff 0%, #003dc4 100%)', marginBottom: 16 }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16 }}>
-              <div>
-                <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.7)', marginBottom: 6 }}>OVERALL SCORE</div>
-                <div style={{ fontSize: 48, fontWeight: 900, color: '#fff', lineHeight: 1 }}>{overallScore}<span style={{ fontSize: 20 }}>%</span></div>
-                <div style={{ fontSize: 14, color: 'rgba(255,255,255,0.8)', marginTop: 4 }}>{scoreLabel}</div>
+          {/* Summary */}
+          <section className="ir-hero">
+            <div className="ir-hero-score">
+              <div className="ir-ring-wrap">
+                <Ring value={overallScore} size={132} stroke={12} />
+                <div className="ir-ring-label">
+                  <span className="ir-ring-number">{overallScore}<small>%</small></span>
+                  <span className="ir-ring-caption">Overall</span>
+                </div>
               </div>
-              <div style={{ display: 'flex', gap: 16 }}>
-                {fb.breakdown ? Object.values(fb.breakdown || {}).map((b, i) => (
-                  <div key={i} style={{ textAlign: 'center' }}>
-                    <div style={{ fontSize: 20, fontWeight: 800, color: '#fff' }}>{b.score}/{b.max}</div>
-                    <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.7)', marginTop: 2 }}>{b.label}</div>
-                  </div>
-                )) : null}
-                <div style={{ textAlign: 'center' }}>
-                  <div style={{ fontSize: 20, fontWeight: 800, color: '#fff' }}>{scoredAnswers.length}</div>
-                  <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.7)', marginTop: 2 }}>Questions</div>
+              <div>
+                <span className={`ir-chip ${tone(overallScore)}`}>{scoreLabel}</span>
+                <div className="ir-hero-stats">
+                  <div className="ir-stat"><span>{scoredAnswers.length}</span>Questions</div>
+                  <div className="ir-stat"><span>{answeredCount}</span>Answered</div>
+                  {breakdown.map((b, i) => (
+                    <div key={i} className="ir-stat"><span>{b.score}/{b.max}</span>{b.label}</div>
+                  ))}
                 </div>
               </div>
             </div>
 
-            {/* Strength */}
-            {fb.strength && (
-              <div style={{ marginTop: 16, background: 'rgba(255,255,255,0.12)', borderRadius: 8, padding: '10px 14px', fontSize: 13, color: '#fff' }}>
-                💡 {fb.strength}
+            {(fb.strength || (fb.topTips || []).length > 0) && (
+              <div className="ir-hero-feedback">
+                {fb.strength && (
+                  <div className="ir-summary"><Lightbulb size={16} /> <span>{fb.strength}</span></div>
+                )}
+                {(fb.topTips || []).length > 0 && (
+                  <>
+                    <div className="ir-tips-title">How to improve</div>
+                    <ul className="ir-tips">
+                      {fb.topTips.map((tip, i) => (
+                        <li key={i}><TrendingUp size={14} /> <span>{tip}</span></li>
+                      ))}
+                    </ul>
+                  </>
+                )}
               </div>
             )}
+          </section>
 
-            {/* Tips */}
-            {(fb.topTips || []).length > 0 && (
-              <div style={{ marginTop: 12 }}>
-                <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)', marginBottom: 8 }}>KEY IMPROVEMENT TIPS:</div>
-                {fb.topTips.map((tip, i) => (
-                  <div key={i} style={{ display: 'flex', gap: 8, marginBottom: 6 }}>
-                    <span style={{ color: '#fbbf24', fontSize: 13 }}>→</span>
-                    <span style={{ fontSize: 13, color: 'rgba(255,255,255,0.9)' }}>{tip}</span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Individual Q&A feedback */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          {/* Each question */}
+          <div className="ir-questions">
             {scoredAnswers.map((a, i) => {
               const qFb = a.feedback || {};
               const qScore = qFb.percentage || 0;
-              const qColor = qScore >= 75 ? '#10b981' : qScore >= 50 ? '#f59e0b' : '#ef4444';
               return (
-                <div key={i} className="sp-card" style={{ padding: 20 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12 }}>
-                    <div style={{ fontSize: 12, fontWeight: 700, color: '#9ca3af' }}>Q{i + 1}</div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <div style={{
-                        width: 36, height: 36, borderRadius: '50%',
-                        border: `3px solid ${qColor}`,
-                        display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        fontSize: 11, fontWeight: 800, color: qColor,
-                      }}>
-                        {qScore}%
-                      </div>
+                <article key={i} className="ir-q">
+                  <div className="ir-q-head">
+                    <span className="ir-q-num">Question {i + 1}</span>
+                    <div className="ir-q-score">
+                      <Ring value={qScore} size={46} stroke={5} />
+                      <span>{qScore}%</span>
                     </div>
                   </div>
-
-                  <div style={{ fontSize: 14, fontWeight: 700, color: '#0B1224', marginBottom: 10, lineHeight: 1.4 }}>
-                    {a.question}
-                  </div>
+                  <h3 className="ir-q-text">{a.question}</h3>
 
                   {a.answer ? (
-                    <div style={{ background: '#f9fafb', borderRadius: 8, padding: '10px 14px', marginBottom: 12, fontSize: 13, color: '#374151', lineHeight: 1.6 }}>
-                      <strong style={{ fontSize: 11, color: '#9ca3af', textTransform: 'uppercase' }}>Your answer: </strong>
-                      {a.answer}
+                    <div className="ir-answer">
+                      <div className="ir-label"><MessageSquare size={13} /> Your answer</div>
+                      <p>{a.answer}</p>
                     </div>
                   ) : (
-                    <div style={{ background: '#fef2f2', borderRadius: 8, padding: '8px 14px', marginBottom: 12, fontSize: 13, color: '#ef4444' }}>
-                      No answer provided.
-                    </div>
+                    <div className="ir-answer empty">No answer given.</div>
                   )}
 
                   {qFb.strength && (
-                    <div style={{ fontSize: 12, color: '#10b981', marginBottom: 8 }}>✅ {qFb.strength}</div>
+                    <div className={`ir-verdict ${tone(qScore)}`}><Sparkles size={14} /> {qFb.strength}</div>
                   )}
 
                   {(qFb.tips || []).length > 0 && (
-                    <div>
-                      {qFb.tips.map((tip, j) => (
-                        <div key={j} style={{ fontSize: 12, color: '#f59e0b', marginBottom: 4 }}>⚡ {tip}</div>
-                      ))}
-                    </div>
+                    <ul className="ir-q-tips">
+                      {qFb.tips.map((tip, j) => <li key={j}>{tip}</li>)}
+                    </ul>
                   )}
 
-                  {/* Breakdown */}
                   {qFb.breakdown && (
-                    <div style={{ display: 'flex', gap: 10, marginTop: 10, flexWrap: 'wrap' }}>
+                    <div className="ir-bars">
                       {Object.values(qFb.breakdown).map((b, j) => (
-                        <div key={j} style={{ flex: 1, minWidth: 80, background: '#f9fafb', borderRadius: 8, padding: '8px 10px', textAlign: 'center' }}>
-                          <div style={{ fontSize: 14, fontWeight: 800, color: '#0B1224' }}>{b.score}/{b.max}</div>
-                          <div style={{ fontSize: 10, color: '#9ca3af', marginTop: 2 }}>{b.label}</div>
+                        <div key={j} className="ir-bar">
+                          <div className="ir-bar-top"><span>{b.label}</span><strong>{b.score}/{b.max}</strong></div>
+                          <div className="ir-bar-track">
+                            <span className={tone((b.score / (b.max || 1)) * 100)} style={{ width: `${(b.score / (b.max || 1)) * 100}%` }} />
+                          </div>
                         </div>
                       ))}
                     </div>
                   )}
-                </div>
+                </article>
               );
             })}
           </div>
 
-          <div style={{ textAlign: 'center', marginTop: 24 }}>
+          <div className="ir-footer">
             <button className="btn-primary" onClick={() => navigate('/student/interview')}>
               <BarChart2 size={14} /> Back to Interview Center
             </button>

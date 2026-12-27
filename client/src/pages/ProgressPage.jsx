@@ -259,6 +259,9 @@ export default function ProgressPage() {
           <div className="achievements-panel">
             <div className="achievements-title">
               <Award size={18} color="#0062ff" /> Achievements
+              <span className="achievements-count">
+                {achievements.filter((a) => a.unlocked).length}/{achievements.length}
+              </span>
             </div>
             <div className="achievements-grid">
               {achievements.map((ach) => (
@@ -269,6 +272,17 @@ export default function ProgressPage() {
                 >
                   <div className="achievement-icon">{ach.icon}</div>
                   <div className="achievement-title">{ach.title}</div>
+                  <div className="achievement-desc">{ach.desc}</div>
+                  {ach.unlocked ? (
+                    <div className="achievement-status">Unlocked</div>
+                  ) : ach.target > 0 && (
+                    <div className="achievement-progress" aria-label={`${ach.current} of ${ach.target}`}>
+                      <div className="achievement-progress-bar">
+                        <span style={{ width: `${Math.round((ach.current / ach.target) * 100)}%` }} />
+                      </div>
+                      <div className="achievement-progress-text">{ach.current}/{ach.target}</div>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
