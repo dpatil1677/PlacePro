@@ -7,6 +7,7 @@ import {
 import StudentLayout from '../components/StudentLayout';
 import { companiesApi, studentDrivesApi } from '../services/studentService';
 import '../styles/student.css';
+import { isDeadlinePassed } from '../utils/deadline';
 
 export default function CompanyDetailPage() {
   const { id } = useParams();
@@ -126,7 +127,7 @@ export default function CompanyDetailPage() {
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
                   {company.drives.map(d => {
-                    const isExp = d.deadline && !isNaN(new Date(d.deadline).getTime()) && new Date(d.deadline) < new Date();
+                    const isExp = isDeadlinePassed(d.deadline);
                     const isClosed = d.status === 'Closed' || d.status === 'Completed' || isExp;
                     return (
                       <div

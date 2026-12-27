@@ -1,5 +1,29 @@
 import prisma from '../db.js';
-import { evaluateTestCases, generateInterviewFeedback } from '../utils/codeRunner.js';
+import { isDeadlinePassed } from '../utils/deadline.js';
+import { normalizeBranch } from '../utils/branches.js';
+
+// Save Progress and copy the readiness score to the Student row the admin pages read.
+function nonEmpty(json, fallback) {
+  try {
+    const parsed = JSON.parse(json || '[]');
+    return Array.isArray(parsed) && parsed.length ? parsed : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+async function saveProgress(args) {
+  const progress = await prisma.progress.upsert(args);
+  await prisma.student.updateMany({
+    where: { userId: progress.userId },
+    data: { readiness: progress.readinessScore },
+  });
+  return progress;
+}
+import { generateInterviewFeedback } from '../utils/codeRunner.js';
+import { gradeCode, SAMPLE_CASES } from '../utils/grader.js';
+import { judgeConfigured } from '../utils/judge.js';
+import { runnerProblem, LANGUAGES as CODE_LANGUAGES } from '../utils/codeHarness.js';
 import {
   getAllTests as getBackupTests,
   getTestById as getBackupTestById,
@@ -31,6 +55,8 @@ import {
   getProgressByUserId as getBackupProgress,
   getAchievementsByUserId as getBackupAchievements,
   updateProgressByUserId as updateBackupProgress,
+  DEFAULT_ROADMAP,
+  DEFAULT_ACHIEVEMENTS,
 } from '../data/progress.js';
 
 // ── Dashboard ──────────────────────────────────────────────
@@ -93,7 +119,7 @@ export async function getAptitudeTest(req, res) {
     });
     if (test) {
       const questionsData = JSON.parse(test.questionsData || '[]');
-      const questionsWithoutAnswers = questionsData.map(({ answer, ...q }) => q);
+      const questionsWithoutAnswers = questionsData.map(({ answer, explanation, ...q }) => q);
       return res.json({
         id: test.id,
         title: test.title,
@@ -109,7 +135,7 @@ export async function getAptitudeTest(req, res) {
   const fallback = getBackupTestById(req.params.id);
   if (!fallback) return res.status(404).json({ message: 'Test not found' });
   const { questions_data, ...testMeta } = fallback;
-  const questionsWithoutAnswers = questions_data.map(({ answer, ...q }) => q);
+  const questionsWithoutAnswers = questions_data.map(({ answer, explanation, ...q }) => q);
   res.json({ ...testMeta, questions: questionsWithoutAnswers });
 }
 
@@ -141,7 +167,7 @@ export async function submitAptitudeTest(req, res) {
     const selected = answers?.[q.id];
     const isCorrect = selected === q.answer;
     if (isCorrect) correct++;
-    return { id: q.id, selected, correctAnswer: q.answer, isCorrect };
+    return { id: q.id, selected, correctAnswer: q.answer, isCorrect, explanation: q.explanation };
   });
 
   const score = Math.round((correct / testQuestions.length) * 100);
@@ -171,7 +197,7 @@ export async function submitAptitudeTest(req, res) {
     const prevProg = await prisma.progress.findUnique({ where: { userId: req.user.id } });
     const prevApt = prevProg?.aptitudeProgress || 0;
     const newAptProgress = Math.min(100, Math.max(prevApt, score));
-    await prisma.progress.upsert({
+    await saveProgress({
       where: { userId: req.user.id },
       update: {
         aptitudeProgress: newAptProgress,
@@ -267,10 +293,10 @@ export async function getCodingProblem(req, res) {
         examples: (() => { try { return JSON.parse(prob.examples || '[]'); } catch { return []; } })(),
         constraints: (() => { try { return JSON.parse(prob.constraints || '[]'); } catch { return []; } })(),
         starterCode: (() => { try { return JSON.parse(prob.starterCode || '{}'); } catch { return {}; } })(),
-        testCases: (() => { try { return JSON.parse(prob.testCases || '[]'); } catch { return []; } })(),
         companies: (() => { try { return JSON.parse(prob.companies || '[]'); } catch { return []; } })(),
         acceptance: prob.acceptance || '—',
         solved: !!solved,
+        canRun: judgeConfigured() && gradingSetup(prob).ready,
       });
     }
   } catch (e) {
@@ -278,96 +304,123 @@ export async function getCodingProblem(req, res) {
   }
   const fallback = getBackupProblemById(req.params.id);
   if (!fallback) return res.status(404).json({ message: 'Problem not found' });
-  res.json(fallback);
+  // Hidden test cases are used for grading only; never send them to the student.
+  const { testCases, test_cases, ...publicProblem } = fallback;
+  res.json(publicProblem);
 }
 
-export async function runCode(req, res) {
-  const { id } = req.params;
-  const { code, language } = req.body;
-  if (!code) return res.status(400).json({ message: 'No code provided.' });
+// ── Code execution (sandboxed in Judge0; see utils/judge.js) ──
+const MAX_CODE_CHARS = 50000;
+const runningUsers = new Set(); // one run or submit at a time per student
 
+function gradingSetup(prob) {
+  let runner = null;
   let testCases = [];
-  try {
-    const prob = await prisma.codingProblem.findUnique({ where: { id } });
-    if (prob?.testCases) {
-      testCases = JSON.parse(prob.testCases || '[]').slice(0, 2); // run only first 2 for speed
-    }
-  } catch (e) { /* fallback: empty test cases */ }
+  try { runner = JSON.parse(prob?.runner || 'null'); } catch { runner = null; }
+  try { testCases = JSON.parse(prob?.testCases || '[]'); } catch { testCases = []; }
+  testCases = Array.isArray(testCases)
+    ? testCases.filter((tc) => tc && typeof tc.input === 'string' && typeof tc.expectedOutput === 'string')
+    : [];
+  const ready = !runnerProblem(runner) && testCases.length > 0;
+  return { ready, runner, testCases };
+}
 
-  const startTime = Date.now();
-  const evalResult = evaluateTestCases(code, language || 'javascript', testCases);
-  const runtime = `${Date.now() - startTime} ms`;
-
-  if (testCases.length > 0) {
-    return res.json({
-      status: evalResult.allPassed ? 'success' : 'wrong_answer',
-      output: evalResult.results.map((r, i) =>
-        `Test Case ${i + 1}: ${r.passed ? '✅ Passed' : '❌ Failed'}\nInput: ${r.input}\nExpected: ${r.expected}\nGot: ${r.actual}`
-      ).join('\n\n'),
-      runtime,
-      memory: '41.2 MB',
-      testResults: evalResult.results,
-      passed: evalResult.passed,
-      total: evalResult.total,
-    });
+// Shared checks for Run and Submit. Returns the problem setup, or sends an error and returns null.
+async function prepareExecution(req, res) {
+  if (!judgeConfigured()) {
+    res.status(503).json({ message: 'Running and submitting code is temporarily unavailable.' });
+    return null;
   }
+  const { code, language } = req.body || {};
+  if (typeof code !== 'string' || !code.trim()) {
+    res.status(400).json({ message: 'No code provided.' });
+    return null;
+  }
+  if (code.length > MAX_CODE_CHARS) {
+    res.status(400).json({ message: `Code is too long (max ${MAX_CODE_CHARS} characters).` });
+    return null;
+  }
+  if (!CODE_LANGUAGES.includes(language)) {
+    res.status(400).json({ message: `Language must be one of: ${CODE_LANGUAGES.join(', ')}.` });
+    return null;
+  }
+  const prob = await prisma.codingProblem.findUnique({ where: { id: req.params.id } });
+  if (!prob) {
+    res.status(404).json({ message: 'Problem not found' });
+    return null;
+  }
+  const setup = gradingSetup(prob);
+  if (!setup.ready) {
+    res.status(409).json({ message: 'This problem has no test cases yet, so it cannot be run.' });
+    return null;
+  }
+  if (runningUsers.has(req.user.id)) {
+    res.status(429).json({ message: 'Your previous run is still going. Please wait for it to finish.' });
+    return null;
+  }
+  return { prob, code, language, ...setup };
+}
 
-  // No test cases: just execute and return output
-  const simResult = evaluateTestCases(code, language || 'javascript', []);
+const fmtRuntime = (ms) => (ms == null ? null : `${ms} ms`);
+const fmtMemory = (kb) => (kb == null ? null : `${(kb / 1024).toFixed(1)} MB`);
+
+async function gradeOrFail(res, userId, args) {
+  runningUsers.add(userId);
+  try {
+    return await gradeCode(args);
+  } catch (e) {
+    console.error('Code sandbox error:', e.message);
+    res.status(502).json({ message: 'The code runner is not responding. Please try again in a minute.' });
+    return null;
+  } finally {
+    runningUsers.delete(userId);
+  }
+}
+
+// Run: the sample cases only, with full details.
+export async function runCode(req, res) {
+  const ex = await prepareExecution(req, res);
+  if (!ex) return;
+  const testCases = ex.testCases.slice(0, SAMPLE_CASES);
+  const g = await gradeOrFail(res, req.user.id, { language: ex.language, code: ex.code, runner: ex.runner, testCases });
+  if (!g) return;
   res.json({
-    status: simResult.allPassed ? 'success' : 'error',
-    output: simResult.sampleOutput || '// Code executed. Add test cases for proper evaluation.',
-    runtime,
-    memory: '41.2 MB',
+    status: g.status,
+    passed: g.passed,
+    total: g.total,
+    testResults: g.results,
+    stdout: g.stdout,
+    compileOutput: g.compileOutput || '',
+    errorText: g.errorText || '',
+    runtime: fmtRuntime(g.runtimeMs),
+    memory: fmtMemory(g.memoryKb),
   });
 }
 
+// Submit: every case. Details are shown for sample cases only; hidden cases show pass/fail.
 export async function submitCode(req, res) {
-  const { id } = req.params;
-  const { code, language } = req.body;
-  if (!code) return res.status(400).json({ message: 'No code provided.' });
+  const ex = await prepareExecution(req, res);
+  if (!ex) return;
+  const { prob, language, code, runner, testCases } = ex;
+  const id = prob.id;
+  const g = await gradeOrFail(res, req.user.id, { language, code, runner, testCases });
+  if (!g) return;
 
-  let probTitle = 'Problem';
-  let testCases = [];
-  let probFromDB = null;
-
-  try {
-    probFromDB = await prisma.codingProblem.findUnique({ where: { id } });
-    if (probFromDB) {
-      probTitle = probFromDB.title;
-      testCases = JSON.parse(probFromDB.testCases || '[]');
-    }
-  } catch (e) { /* fallback */ }
-
-  // Fallback to in-memory backup if not in DB
-  if (!probFromDB) {
-    const backupProb = getBackupProblemById(id);
-    if (!backupProb) return res.status(404).json({ message: 'Problem not found' });
-    probTitle = backupProb.title;
-    testCases = backupProb.testCases || [];
-  }
-
-  const startTime = Date.now();
-  const evalResult = evaluateTestCases(code, language || 'javascript', testCases);
-  const runtime = `${Date.now() - startTime} ms`;
-  const memory = `${(Math.random() * 5 + 40).toFixed(1)} MB`;
-
-  const accepted = testCases.length === 0
-    ? evalResult.allPassed // if no test cases, trust the code ran without error
-    : evalResult.allPassed;
-
-  const status = accepted ? 'Accepted' : 'Wrong Answer';
-
+  const accepted = g.status === 'Accepted';
   const sub = {
     problemId: id,
-    problemTitle: probTitle,
-    language: language || 'javascript',
-    status,
-    runtime: accepted ? runtime : null,
-    memory: accepted ? memory : null,
-    testResults: evalResult.results,
-    passed: evalResult.passed,
-    total: evalResult.total,
+    problemTitle: prob.title,
+    language,
+    status: g.status,
+    runtime: fmtRuntime(g.runtimeMs),
+    memory: fmtMemory(g.memoryKb),
+    passed: g.passed,
+    total: g.total,
+    compileOutput: g.compileOutput || '',
+    errorText: g.errorText || '',
+    testResults: g.results.map((r, i) =>
+      i < SAMPLE_CASES ? r : { passed: r.passed, hidden: true, error: r.error ? 'Error on a hidden test' : null }
+    ),
     submittedAt: new Date().toISOString(),
   };
 
@@ -376,8 +429,8 @@ export async function submitCode(req, res) {
       data: {
         userId: req.user.id,
         problemId: id,
-        problemTitle: probTitle,
-        language: sub.language,
+        problemTitle: prob.title,
+        language,
         status: sub.status,
         runtime: sub.runtime,
         memory: sub.memory,
@@ -397,7 +450,7 @@ export async function submitCode(req, res) {
       const newProgress = Math.min(100, Math.round((solvedCount / denominator) * 100));
 
       const prevProg = await prisma.progress.findUnique({ where: { userId: req.user.id } });
-      await prisma.progress.upsert({
+      await saveProgress({
         where: { userId: req.user.id },
         update: {
           codingProgress: newProgress,
@@ -472,8 +525,11 @@ export async function submitInterview(req, res) {
 
   // Generate real AI-style feedback for each answer
   const scoredAnswers = answers.map((a) => {
-    const fb = generateInterviewFeedback(a.question, a.answer || '', category || 'Technical');
-    return { ...a, feedback: fb };
+    const item = a && typeof a === 'object' ? a : {};
+    const question = typeof item.question === 'string' ? item.question : '';
+    const answer = typeof item.answer === 'string' ? item.answer : '';
+    const fb = generateInterviewFeedback(question, answer, typeof category === 'string' ? category : 'Technical');
+    return { ...item, question, answer, feedback: fb };
   });
 
   const totalScore = scoredAnswers.reduce((sum, a) => sum + (a.feedback?.score || 0), 0);
@@ -518,7 +574,7 @@ export async function submitInterview(req, res) {
     const sessionCount = await prisma.interviewSession.count({ where: { userId: req.user.id } });
     const newProgress = Math.min(100, Math.max(overallPct, Math.round(sessionCount * 10)));
     const prevProg = await prisma.progress.findUnique({ where: { userId: req.user.id } });
-    await prisma.progress.upsert({
+    await saveProgress({
       where: { userId: req.user.id },
       update: {
         interviewProgress: newProgress,
@@ -651,7 +707,7 @@ export async function updateResume(req, res) {
     const finalScore = Math.min(100, score);
 
     const prevProg = await prisma.progress.findUnique({ where: { userId: req.user.id } });
-    await prisma.progress.upsert({
+    await saveProgress({
       where: { userId: req.user.id },
       update: {
         resumeProgress: finalScore,
@@ -725,8 +781,7 @@ export async function closeExpiredDrives() {
     const now = new Date();
     for (const d of drives) {
       if (d.deadline && d.deadline.trim()) {
-        const deadlineDate = new Date(d.deadline);
-        if (!isNaN(deadlineDate.getTime()) && deadlineDate < now) {
+        if (isDeadlinePassed(d.deadline, now)) {
           await prisma.drive.update({
             where: { id: d.id },
             data: { status: 'Closed' },
@@ -831,6 +886,8 @@ export async function getCompany(req, res) {
           date: d.date,
           deadline: d.deadline,
           eligibility: d.eligibility,
+          eligibleBranches: d.eligibleBranches || [],
+          eligibleYears: d.eligibleYears || [],
           package: d.package,
           location: d.location,
           registered: d.registered,
@@ -860,8 +917,9 @@ export async function getProgress(req, res) {
         aptitudeProgress: p.aptitudeProgress,
         codingProgress: p.codingProgress,
         interviewProgress: p.interviewProgress,
-        roadmap: JSON.parse(p.roadmap || '[]'),
-        achievements: JSON.parse(p.achievements || '[]'),
+        // New accounts start with no saved roadmap: show the starting one.
+        roadmap: nonEmpty(p.roadmap, DEFAULT_ROADMAP),
+        achievements: nonEmpty(p.achievements, DEFAULT_ACHIEVEMENTS),
       });
     }
   } catch (e) {
@@ -910,6 +968,8 @@ export async function listDrivesForStudent(req, res) {
         date: d.date,
         deadline: d.deadline,
         eligibility: d.eligibility,
+        eligibleBranches: d.eligibleBranches || [],
+        eligibleYears: d.eligibleYears || [],
         package: d.package,
         location: d.location,
         description: d.description,
@@ -961,6 +1021,8 @@ export async function getDrive(req, res) {
       date: drive.date,
       deadline: drive.deadline,
       eligibility: drive.eligibility,
+      eligibleBranches: drive.eligibleBranches || [],
+      eligibleYears: drive.eligibleYears || [],
       package: drive.package,
       location: drive.location,
       description: drive.description,
@@ -995,8 +1057,7 @@ export async function applyToDrive(req, res) {
     }
 
     if (drive.deadline && drive.deadline.trim()) {
-      const deadlineDate = new Date(drive.deadline);
-      if (!isNaN(deadlineDate.getTime()) && deadlineDate < new Date()) {
+      if (isDeadlinePassed(drive.deadline)) {
         await prisma.drive.update({ where: { id: driveId }, data: { status: 'Closed' } });
         return res.status(400).json({ message: 'The deadline for this placement drive has passed.' });
       }
@@ -1007,6 +1068,24 @@ export async function applyToDrive(req, res) {
     });
     if (existing) {
       return res.status(409).json({ message: 'You have already applied to this drive.' });
+    }
+
+    // Structured eligibility: an empty list means open to all.
+    const branches = drive.eligibleBranches || [];
+    const years = drive.eligibleYears || [];
+    if (branches.length || years.length) {
+      const profile = await prisma.student.findUnique({
+        where: { userId: req.user.id },
+        select: { branch: true, gradYear: true },
+      });
+      const myBranch = normalizeBranch(profile?.branch);
+      const myYear = String(profile?.gradYear || '').trim();
+      if (branches.length && !branches.includes(myBranch)) {
+        return res.status(403).json({ message: `This drive is open to ${branches.join(', ')} students only.` });
+      }
+      if (years.length && !years.includes(myYear)) {
+        return res.status(403).json({ message: `This drive is open to the ${years.join(', ')} batch only.` });
+      }
     }
 
     const application = await prisma.application.create({
@@ -1057,23 +1136,72 @@ export async function getStudentNotifications(req, res) {
       where: { userId: req.user.id },
       select: { branch: true, gradYear: true },
     });
-    const branch = student?.branch || '';
-    const year = student?.gradYear || '';
+    const branch = normalizeBranch(student?.branch);
+    const year = String(student?.gradYear || '').trim();
 
-    const notifications = await prisma.notification.findMany({
-      where: {
-        OR: [
-          { target: 'all' },
-          { target: { contains: branch } },
-          { target: { contains: year } },
-        ],
-      },
+    // Exact matching: a student with no branch or year only gets 'all' notices.
+    // Older notices stored a bare branch ('CSE') or year ('2025') as the target.
+    const matches = (target) => {
+      const t = String(target || '').trim();
+      if (t === 'all') return true;
+      if (t.startsWith('branch:')) return !!branch && t.slice(7) === branch;
+      if (t.startsWith('year:')) return !!year && t.slice(5) === year;
+      if (/^\d{4}$/.test(t)) return !!year && t === year;
+      return !!branch && normalizeBranch(t) === branch;
+    };
+
+    const recent = await prisma.notification.findMany({
       orderBy: { createdAt: 'desc' },
-      take: 50,
+      take: 200,
     });
-    res.json({ notifications });
+    res.json({ notifications: recent.filter((n) => matches(n.target)).slice(0, 50) });
   } catch (e) {
     console.error('getStudentNotifications error:', e);
     res.json({ notifications: [] });
   }
+}
+
+// ── Activity: real counts for the dashboard chart, streak and coding rank ──
+const IST_MS = 5.5 * 60 * 60 * 1000;
+const istDay = (date) => new Date(new Date(date).getTime() + IST_MS).toISOString().slice(0, 10);
+
+export async function getActivity(req, res) {
+  const userId = req.user.id;
+  const since = new Date(Date.now() - 400 * 24 * 60 * 60 * 1000); // enough history for a long streak
+  const [aptitude, submissions, interviews, solvedCounts, students] = await Promise.all([
+    prisma.aptitudeResult.findMany({ where: { userId, date: { gte: since } }, select: { date: true } }),
+    prisma.codingSubmission.findMany({ where: { userId, submittedAt: { gte: since } }, select: { submittedAt: true } }),
+    prisma.interviewSession.findMany({ where: { userId, completedAt: { gte: since } }, select: { completedAt: true } }),
+    prisma.solvedProblem.groupBy({ by: ['userId'], _count: { problemId: true } }),
+    prisma.user.count({ where: { role: 'student' } }),
+  ]);
+
+  // Activities per IST day: tests taken, code submitted, interviews completed.
+  const perDay = {};
+  for (const d of [
+    ...aptitude.map((a) => a.date),
+    ...submissions.map((s) => s.submittedAt),
+    ...interviews.map((i) => i.completedAt),
+  ]) {
+    const k = istDay(d);
+    perDay[k] = (perDay[k] || 0) + 1;
+  }
+
+  const today = istDay(new Date());
+  const dayKey = (offset) => istDay(new Date(`${today}T12:00:00+05:30`).getTime() - offset * 86400000);
+  const weekly = Array.from({ length: 7 }, (_, i) => {
+    const key = dayKey(6 - i);
+    const label = new Date(`${key}T12:00:00+05:30`).toLocaleDateString('en-IN', { weekday: 'short', timeZone: 'Asia/Kolkata' });
+    return { date: key, day: label, activities: perDay[key] || 0 };
+  });
+
+  // Streak: consecutive days with activity, ending today (or yesterday, if today has none yet).
+  let streak = 0;
+  for (let offset = perDay[today] ? 0 : 1; perDay[dayKey(offset)]; offset++) streak++;
+
+  // Coding rank by problems solved; unranked until the first solve.
+  const mine = solvedCounts.find((s) => s.userId === userId)?._count.problemId || 0;
+  const rank = mine > 0 ? 1 + solvedCounts.filter((s) => s._count.problemId > mine).length : null;
+
+  res.json({ weekly, streak, codingRank: rank, rankedOutOf: students });
 }

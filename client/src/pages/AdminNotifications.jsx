@@ -3,6 +3,10 @@ import { Bell, Plus, Trash2, X, CheckCircle, Send } from 'lucide-react';
 import AdminLayout from '../components/AdminLayout';
 import { adminNotificationsApi } from '../services/adminService';
 import '../styles/admin.css';
+import { BRANCHES } from '../utils/branches';
+
+const THIS_YEAR = new Date().getFullYear();
+const BATCH_YEARS = [THIS_YEAR - 1, THIS_YEAR, THIS_YEAR + 1, THIS_YEAR + 2, THIS_YEAR + 3];
 
 const NOTIF_TYPES = [
   { value: 'general', label: '📢 General', desc: 'General announcements' },
@@ -80,13 +84,8 @@ function CreateModal({ onClose, onCreate }) {
                 <label className="form-label">Target Audience</label>
                 <select className="form-select" name="target" value={form.target} onChange={handleChange}>
                   <option value="all">All Students</option>
-                  <option value="CSE">CSE Branch</option>
-                  <option value="IT">IT Branch</option>
-                  <option value="ECE">ECE Branch</option>
-                  <option value="ME">ME Branch</option>
-                  <option value="2025">Batch 2025</option>
-                  <option value="2026">Batch 2026</option>
-                  <option value="2027">Batch 2027</option>
+                  {BRANCHES.filter((b) => b !== 'Other').map((b) => <option key={b} value={`branch:${b}`}>{b} Branch</option>)}
+                  {BATCH_YEARS.map((y) => <option key={y} value={`year:${y}`}>Batch {y}</option>)}
                 </select>
               </div>
             </div>
@@ -181,7 +180,7 @@ export default function AdminNotifications() {
                       <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 20, background: bg, color, fontWeight: 600 }}>
                         {n.type}
                       </span>
-                      <span style={{ fontSize: 11, color: '#9ca3af' }}>→ {n.target}</span>
+                      <span style={{ fontSize: 11, color: '#9ca3af' }}>→ {n.target === 'all' ? 'All students' : String(n.target).replace(/^branch:/, '').replace(/^year:/, 'Batch ')}</span>
                       <button className="btn-icon-delete" onClick={() => handleDelete(n.id)}>
                         <Trash2 size={14} />
                       </button>

@@ -36,7 +36,7 @@ const sections = [
     iconBg: 'rgba(139,92,246,0.1)',
     title: 'Aptitude Preparation',
     content: [
-      'Access 300+ adaptive aptitude tests covering Quantitative, Logical, and Verbal Reasoning.',
+      'Take timed aptitude tests covering Quantitative, Logical, Verbal and Technical reasoning.',
       'Tests are categorised by company type (Product, Service, Banking, Consulting) and difficulty.',
       'Each test is timed and auto-scored. After submission, see your answers with detailed explanations.',
       'Your best score per test is tracked toward your Aptitude Score on the dashboard.',
@@ -49,9 +49,9 @@ const sections = [
     iconBg: 'rgba(0,98,255,0.1)',
     title: 'Coding Practice',
     content: [
-      '1,200+ company-specific DSA problems ranging from Easy to Hard.',
+      'Company-tagged DSA problems ranging from Easy to Hard.',
       'Problems are tagged by topic (Arrays, Trees, Graphs, DP, etc.) and company.',
-      'An in-browser code editor supports multiple languages including Python, Java, C++, and JavaScript.',
+      'An in-browser code editor supports JavaScript, Python and Java.',
       'Run your code against hidden test cases and see detailed output.',
       'Each solved problem contributes to your Coding Score and progress bar.',
     ],
@@ -220,7 +220,7 @@ export default function DocsPage() {
               Ready to start preparing?
             </div>
             <div style={{ fontSize: 14, color: 'rgba(255,255,255,0.5)' }}>
-              Join 50,000+ students who have already cracked top companies.
+              Aptitude, coding, interviews and resumes in one place.
             </div>
           </div>
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>

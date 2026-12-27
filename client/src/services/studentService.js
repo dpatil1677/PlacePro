@@ -1,7 +1,7 @@
-import { authService } from './authService';
+import { authService, API_URL } from './authService';
 
 // Student API service — all calls use the Vite proxy (/api → http://localhost:5001)
-const BASE = `${import.meta.env.VITE_API_URL}/api/student`;
+const BASE = `${API_URL}/api/student`;
 
 function getAuthHeaders() {
   const token = authService.getToken();
@@ -17,6 +17,10 @@ async function request(method, path, body) {
     headers: getAuthHeaders(),
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
+  if (res.status === 401) {
+    authService.handleExpiredSession();
+    throw new Error('Your session has expired. Please sign in again.');
+  }
   let data;
   try {
     data = await res.json();
@@ -41,6 +45,10 @@ export const aptitudeApi = {
 };
 
 // Coding
+export const activityApi = {
+  get: () => request('GET', '/activity'),
+};
+
 export const codingApi = {
   listProblems: () => request('GET', '/coding/problems'),
   getProblem: (id) => request('GET', `/coding/problems/${id}`),

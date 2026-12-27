@@ -8,6 +8,9 @@ import {
 import StudentLayout from '../components/StudentLayout';
 import { studentDrivesApi } from '../services/studentService';
 import '../styles/student.css';
+import { isDeadlinePassed } from '../utils/deadline';
+import { authService } from '../services/authService';
+import { normalizeBranch } from '../utils/branches';
 
 export default function DriveDetailPage() {
   const { id } = useParams();
@@ -70,7 +73,17 @@ export default function DriveDetailPage() {
     );
   }
 
-  const isExpired = drive.deadline && !isNaN(new Date(drive.deadline).getTime()) && new Date(drive.deadline) < new Date();
+  const isExpired = isDeadlinePassed(drive.deadline);
+  // The server checks this too; here it only explains why Apply is not offered.
+  const me = authService.getUser();
+  const allowedBranches = drive.eligibleBranches || [];
+  const allowedYears = drive.eligibleYears || [];
+  const notEligibleReason =
+    allowedBranches.length && !allowedBranches.includes(normalizeBranch(me?.branch))
+      ? `This drive is open to ${allowedBranches.join(', ')} students only.`
+      : allowedYears.length && !allowedYears.includes(String(me?.gradYear || '').trim())
+        ? `This drive is open to the ${allowedYears.join(', ')} batch only.`
+        : '';
   const isClosed = drive.status === 'Closed' || drive.status === 'Completed' || isExpired;
 
   return (
@@ -225,6 +238,13 @@ export default function DriveDetailPage() {
                   Academic & Graduation Requirements:
                 </div>
                 {drive.eligibility || 'Open to all eligible graduating students meeting standard placement cell criteria.'}
+                {(allowedBranches.length > 0 || allowedYears.length > 0) && (
+                  <div style={{ marginTop: 8, fontSize: 13 }}>
+                    <strong>Branches:</strong> {allowedBranches.length ? allowedBranches.join(', ') : 'All'}
+                    {' · '}
+                    <strong>Batches:</strong> {allowedYears.length ? allowedYears.join(', ') : 'All'}
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -342,6 +362,11 @@ export default function DriveDetailPage() {
                   <p style={{ fontSize: 13, color: '#6b7280', margin: 0 }}>
                     This drive is no longer accepting new candidate registrations.
                   </p>
+                </div>
+              ) : notEligibleReason ? (
+                <div style={{ textAlign: 'center' }}>
+                  <h3 style={{ margin: '0 0 6px 0', fontSize: 17, color: '#111827' }}>Not eligible</h3>
+                  <p style={{ fontSize: 13, color: '#6b7280', margin: 0 }}>{notEligibleReason}</p>
                 </div>
               ) : (
                 <div>

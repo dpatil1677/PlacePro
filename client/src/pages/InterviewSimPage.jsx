@@ -27,6 +27,8 @@ export default function InterviewSimPage() {
   const [timerActive, setTimerActive] = useState(false);
 
   const timerRef = useRef(null);
+  // Set once the session is sent, so a timer tick or a second click cannot send it again.
+  const submittedRef = useRef(false);
   const recognitionRef = useRef(null);
 
   useEffect(() => {
@@ -43,13 +45,14 @@ export default function InterviewSimPage() {
   useEffect(() => {
     if (timerActive && timer > 0) {
       timerRef.current = setInterval(() => setTimer(p => p - 1), 1000);
-    } else if (timer === 0) {
+    } else if (timerActive && timer === 0) {
       handleNextQuestion();
     }
     return () => clearInterval(timerRef.current);
   }, [timerActive, timer]);
 
   const startSession = () => {
+    submittedRef.current = false;
     setStep(STEPS.ANSWERING);
     setCurrentQ(0);
     setTimer(120);
@@ -57,6 +60,7 @@ export default function InterviewSimPage() {
   };
 
   const handleNextQuestion = () => {
+    if (submittedRef.current) return;
     clearInterval(timerRef.current);
     const updated = [...answers];
     updated[currentQ] = currentAnswer;
@@ -67,6 +71,7 @@ export default function InterviewSimPage() {
       setCurrentQ(p => p + 1);
       setTimer(120);
     } else {
+      submittedRef.current = true;
       setTimerActive(false);
       submitSession(updated);
     }

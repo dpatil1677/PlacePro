@@ -158,9 +158,9 @@ export default function AptitudeTestPage() {
                           );
                         })}
                       </div>
-                      {question.explanation && (
+                      {(b.explanation || question.explanation) && (
                         <div style={{ marginTop: 10, background: 'rgba(59,130,246,0.05)', border: '1px solid rgba(59,130,246,0.2)', borderRadius: 8, padding: '8px 12px', fontSize: 13, color: '#374151' }}>
-                          💡 <strong>Explanation:</strong> {question.explanation}
+                          💡 <strong>Explanation:</strong> {b.explanation || question.explanation}
                         </div>
                       )}
                     </div>

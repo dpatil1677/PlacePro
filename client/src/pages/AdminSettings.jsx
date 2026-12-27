@@ -3,6 +3,7 @@ import { Shield, Key, User, Clock, CheckCircle, AlertTriangle } from 'lucide-rea
 import AdminLayout from '../components/AdminLayout';
 import { adminSettingsApi, adminActivityApi } from '../services/adminService';
 import { authService } from '../services/authService';
+import { passwordProblem } from '../utils/passwordPolicy';
 import '../styles/admin.css';
 
 export default function AdminSettings() {
@@ -36,17 +37,20 @@ export default function AdminSettings() {
       setPwMsg({ text: 'New passwords do not match.', type: 'error' });
       return;
     }
-    if (pwForm.newPassword.length < 6) {
-      setPwMsg({ text: 'Password must be at least 6 characters.', type: 'error' });
+    const pwProblem = passwordProblem(pwForm.newPassword);
+    if (pwProblem) {
+      setPwMsg({ text: pwProblem, type: 'error' });
       return;
     }
     setSavingPw(true);
     setPwMsg({ text: '', type: '' });
     try {
-      await adminSettingsApi.updatePassword({
+      const result = await adminSettingsApi.updatePassword({
         currentPassword: pwForm.currentPassword,
         newPassword: pwForm.newPassword,
       });
+      // Old tokens stop working after a password change; keep this session signed in.
+      if (result?.token) authService.replaceToken(result.token);
       setPwMsg({ text: 'Password updated successfully!', type: 'success' });
       setPwForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
     } catch (ex) {
@@ -142,7 +146,7 @@ export default function AdminSettings() {
             </div>
             <div className="form-row">
               <label className="form-label">New Password</label>
-              <input className="form-input" type="password" name="newPassword" value={pwForm.newPassword} onChange={handlePwChange} placeholder="New password (min 6 chars)" />
+              <input className="form-input" type="password" name="newPassword" value={pwForm.newPassword} onChange={handlePwChange} placeholder="New password (10+ chars, A-Z, a-z, 0-9)" />
             </div>
             <div className="form-row">
               <label className="form-label">Confirm New Password</label>

@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, CheckCircle2 } from 'lucide-react';
+import { ArrowRight, CheckCircle2, AlertCircle, XCircle } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import PlaceProLogo from '../components/PlaceProLogo';
 import { authService } from '../services/authService';
+import { passwordProblem } from '../utils/passwordPolicy';
+import { BRANCHES, BRANCH_LABELS } from '../utils/branches';
 import '../styles/auth.css';
 
 // Subtle metallic click sound synthesized with Web Audio API
@@ -39,6 +41,8 @@ export default function RegisterPage() {
     gradYear: '',
   });
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [shakeKey, setShakeKey] = useState(0);
   const [loading, setLoading] = useState(false);
 
   // Lamp state: starts OFF by default as requested
@@ -53,12 +57,42 @@ export default function RegisterPage() {
   };
 
   const handleChange = (e) => {
-    setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
+    const { name, value } = e.target;
+    setForm((prev) => ({ ...prev, [name]: value }));
+    if (fieldErrors[name]) {
+      setFieldErrors((prev) => ({ ...prev, [name]: '' }));
+    }
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+
+    const errors = {};
+    if (!form.name.trim()) errors.name = 'Full name is required';
+    const cleanEmail = form.email.trim();
+    if (!cleanEmail) {
+      errors.email = 'Email is required';
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      errors.email = 'Enter a valid email address';
+    }
+    if (!form.password) {
+      errors.password = 'Password is required';
+    } else if (passwordProblem(form.password)) {
+      errors.password = passwordProblem(form.password);
+    }
+    if (!form.college.trim()) errors.college = 'College / University is required';
+    if (!form.branch.trim()) errors.branch = 'Branch is required';
+    if (!form.gradYear.trim()) errors.gradYear = 'Grad year is required';
+
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      setError('Please fix the errors before proceeding');
+      setShakeKey((k) => k + 1);
+      return;
+    }
+
+    setFieldErrors({});
     setLoading(true);
 
     try {
@@ -148,8 +182,8 @@ export default function RegisterPage() {
                       Your dream job<br />starts here.
                     </h1>
                     <p className="auth-left-desc">
-                      Join 50,000+ students who have already cracked top product companies with
-                      PlacePro's AI-powered prep stack.
+                      Prepare for top product companies with PlacePro's aptitude,
+                      coding, interview and resume tools in one place.
                     </p>
                   </motion.div>
                 )}
@@ -171,6 +205,12 @@ export default function RegisterPage() {
           On mobile replaced by .lamp-mobile-panel below
           ========================================================================= */}
       <div className={`lamp-right-panel lamp-right-desktop ${isLampOn ? 'lit' : 'dark'}`}>
+        {!isLampOn && (
+          <button type="button" className="lamp-hint" onClick={toggleLamp}>
+            <span className="lamp-hint-dot" aria-hidden="true" />
+            Turn on the lamp to create your account
+          </button>
+        )}
         <AnimatePresence>
           {isLampOn && (
             /* Lamp ON: The clean, modern PlacePro Register Form slides & fades in smoothly */
@@ -193,33 +233,62 @@ export default function RegisterPage() {
                 Join your university's placement portal.
               </p>
 
-              {error && <div className="form-error">{error}</div>}
+              {error && (
+                <div key={`reg-banner-${shakeKey}`} className="form-error-banner">
+                  <XCircle size={16} />
+                  <span>{error}</span>
+                </div>
+              )}
 
               <form onSubmit={handleSubmit} noValidate>
                 <div className="form-group" style={{ marginBottom: 11 }}>
                   <label className="form-label" htmlFor="reg-name" style={{ marginBottom: 4, fontSize: 12 }}>Full Name</label>
-                  <input id="reg-name" name="name" type="text" className="form-input" placeholder="Arjun Sharma" value={form.name} onChange={handleChange} autoComplete="name" style={{ padding: '8px 12px', fontSize: 13 }} />
+                  <div className="input-error-wrap">
+                    <input key={`name-${shakeKey}`} id="reg-name" name="name" type="text" className={`form-input${fieldErrors.name ? ' is-invalid' : ''}`} placeholder="Arjun Sharma" value={form.name} onChange={handleChange} autoComplete="name" style={{ padding: '8px 12px', paddingRight: fieldErrors.name ? 34 : 12, fontSize: 13 }} />
+                    {fieldErrors.name && <span className="input-error-icon" aria-hidden="true"><XCircle size={15} /></span>}
+                  </div>
+                  {fieldErrors.name && <div className="field-error-msg"><AlertCircle size={12} /><span>{fieldErrors.name}</span></div>}
                 </div>
                 <div className="form-group" style={{ marginBottom: 11 }}>
                   <label className="form-label" htmlFor="reg-email" style={{ marginBottom: 4, fontSize: 12 }}>Email</label>
-                  <input id="reg-email" name="email" type="email" className="form-input" placeholder="name@university.edu" value={form.email} onChange={handleChange} autoComplete="email" style={{ padding: '8px 12px', fontSize: 13 }} />
+                  <div className="input-error-wrap">
+                    <input key={`email-${shakeKey}`} id="reg-email" name="email" type="email" className={`form-input${fieldErrors.email ? ' is-invalid' : ''}`} placeholder="name@university.edu" value={form.email} onChange={handleChange} autoComplete="email" style={{ padding: '8px 12px', paddingRight: fieldErrors.email ? 34 : 12, fontSize: 13 }} />
+                    {fieldErrors.email && <span className="input-error-icon" aria-hidden="true"><XCircle size={15} /></span>}
+                  </div>
+                  {fieldErrors.email && <div className="field-error-msg"><AlertCircle size={12} /><span>{fieldErrors.email}</span></div>}
                 </div>
                 <div className="form-group" style={{ marginBottom: 11 }}>
                   <label className="form-label" htmlFor="reg-password" style={{ marginBottom: 4, fontSize: 12 }}>Password</label>
-                  <input id="reg-password" name="password" type="password" className="form-input" placeholder="········" value={form.password} onChange={handleChange} autoComplete="new-password" style={{ padding: '8px 12px', fontSize: 13 }} />
+                  <div className="input-error-wrap">
+                    <input key={`pass-${shakeKey}`} id="reg-password" name="password" type="password" className={`form-input${fieldErrors.password ? ' is-invalid' : ''}`} placeholder="10+ chars, A-Z, a-z, 0-9" value={form.password} onChange={handleChange} autoComplete="new-password" style={{ padding: '8px 12px', paddingRight: fieldErrors.password ? 34 : 12, fontSize: 13 }} />
+                    {fieldErrors.password && <span className="input-error-icon" aria-hidden="true"><XCircle size={15} /></span>}
+                  </div>
+                  {fieldErrors.password && <div className="field-error-msg"><AlertCircle size={12} /><span>{fieldErrors.password}</span></div>}
                 </div>
                 <div className="form-group" style={{ marginBottom: 11 }}>
                   <label className="form-label" htmlFor="reg-college" style={{ marginBottom: 4, fontSize: 12 }}>College / University</label>
-                  <input id="reg-college" name="college" type="text" className="form-input" placeholder="IIT Delhi" value={form.college} onChange={handleChange} style={{ padding: '8px 12px', fontSize: 13 }} />
+                  <div className="input-error-wrap">
+                    <input key={`college-${shakeKey}`} id="reg-college" name="college" type="text" className={`form-input${fieldErrors.college ? ' is-invalid' : ''}`} placeholder="IIT Delhi" value={form.college} onChange={handleChange} style={{ padding: '8px 12px', paddingRight: fieldErrors.college ? 34 : 12, fontSize: 13 }} />
+                    {fieldErrors.college && <span className="input-error-icon" aria-hidden="true"><XCircle size={15} /></span>}
+                  </div>
+                  {fieldErrors.college && <div className="field-error-msg"><AlertCircle size={12} /><span>{fieldErrors.college}</span></div>}
                 </div>
                 <div className="form-row" style={{ gap: 10, marginBottom: 12 }}>
                   <div className="form-group" style={{ marginBottom: 0 }}>
                     <label className="form-label" htmlFor="reg-branch" style={{ marginBottom: 4, fontSize: 12 }}>Branch</label>
-                    <input id="reg-branch" name="branch" type="text" className="form-input" placeholder="Computer Science" value={form.branch} onChange={handleChange} style={{ padding: '8px 12px', fontSize: 13 }} />
+                    <div className="input-error-wrap">
+                      <select key={`branch-${shakeKey}`} id="reg-branch" name="branch" className={`form-input${fieldErrors.branch ? ' is-invalid' : ''}`} value={form.branch} onChange={handleChange} style={{ padding: '8px 12px', paddingRight: fieldErrors.branch ? 34 : 12, fontSize: 13 }}><option value="">Select branch</option>{BRANCHES.map((b) => <option key={b} value={b}>{BRANCH_LABELS[b]}</option>)}</select>
+                      {fieldErrors.branch && <span className="input-error-icon" aria-hidden="true"><XCircle size={15} /></span>}
+                    </div>
+                    {fieldErrors.branch && <div className="field-error-msg"><AlertCircle size={12} /><span>{fieldErrors.branch}</span></div>}
                   </div>
                   <div className="form-group" style={{ marginBottom: 0 }}>
                     <label className="form-label" htmlFor="reg-gradYear" style={{ marginBottom: 4, fontSize: 12 }}>Grad Year</label>
-                    <input id="reg-gradYear" name="gradYear" type="text" className="form-input" placeholder="2027" value={form.gradYear} onChange={handleChange} style={{ padding: '8px 12px', fontSize: 13 }} />
+                    <div className="input-error-wrap">
+                      <input key={`grad-${shakeKey}`} id="reg-gradYear" name="gradYear" type="text" className={`form-input${fieldErrors.gradYear ? ' is-invalid' : ''}`} placeholder="2027" value={form.gradYear} onChange={handleChange} style={{ padding: '8px 12px', paddingRight: fieldErrors.gradYear ? 34 : 12, fontSize: 13 }} />
+                      {fieldErrors.gradYear && <span className="input-error-icon" aria-hidden="true"><XCircle size={15} /></span>}
+                    </div>
+                    {fieldErrors.gradYear && <div className="field-error-msg"><AlertCircle size={12} /><span>{fieldErrors.gradYear}</span></div>}
                   </div>
                 </div>
                 <button type="submit" className="btn-primary" disabled={loading} style={{ marginTop: 8 }}>
@@ -249,33 +318,62 @@ export default function RegisterPage() {
           <h2 className="auth-form-heading">Create account</h2>
           <p className="auth-form-subheading">Join your university's placement portal.</p>
 
-          {error && <div className="form-error">{error}</div>}
+          {error && (
+            <div key={`m-reg-banner-${shakeKey}`} className="form-error-banner">
+              <XCircle size={16} />
+              <span>{error}</span>
+            </div>
+          )}
 
           <form onSubmit={handleSubmit} noValidate>
             <div className="form-group">
               <label className="form-label" htmlFor="m-reg-name">Full Name</label>
-              <input id="m-reg-name" name="name" type="text" className="form-input" placeholder="Arjun Sharma" value={form.name} onChange={handleChange} autoComplete="name" />
+              <div className="input-error-wrap">
+                <input key={`m-name-${shakeKey}`} id="m-reg-name" name="name" type="text" className={`form-input${fieldErrors.name ? ' is-invalid' : ''}`} placeholder="Arjun Sharma" value={form.name} onChange={handleChange} autoComplete="name" />
+                {fieldErrors.name && <span className="input-error-icon" aria-hidden="true"><XCircle size={16} /></span>}
+              </div>
+              {fieldErrors.name && <div className="field-error-msg"><AlertCircle size={13} /><span>{fieldErrors.name}</span></div>}
             </div>
             <div className="form-group">
               <label className="form-label" htmlFor="m-reg-email">Email</label>
-              <input id="m-reg-email" name="email" type="email" className="form-input" placeholder="name@university.edu" value={form.email} onChange={handleChange} autoComplete="email" />
+              <div className="input-error-wrap">
+                <input key={`m-email-${shakeKey}`} id="m-reg-email" name="email" type="email" className={`form-input${fieldErrors.email ? ' is-invalid' : ''}`} placeholder="name@university.edu" value={form.email} onChange={handleChange} autoComplete="email" />
+                {fieldErrors.email && <span className="input-error-icon" aria-hidden="true"><XCircle size={16} /></span>}
+              </div>
+              {fieldErrors.email && <div className="field-error-msg"><AlertCircle size={13} /><span>{fieldErrors.email}</span></div>}
             </div>
             <div className="form-group">
               <label className="form-label" htmlFor="m-reg-password">Password</label>
-              <input id="m-reg-password" name="password" type="password" className="form-input" placeholder="········" value={form.password} onChange={handleChange} autoComplete="new-password" />
+              <div className="input-error-wrap">
+                <input key={`m-pass-${shakeKey}`} id="m-reg-password" name="password" type="password" className={`form-input${fieldErrors.password ? ' is-invalid' : ''}`} placeholder="10+ chars, A-Z, a-z, 0-9" value={form.password} onChange={handleChange} autoComplete="new-password" />
+                {fieldErrors.password && <span className="input-error-icon" aria-hidden="true"><XCircle size={16} /></span>}
+              </div>
+              {fieldErrors.password && <div className="field-error-msg"><AlertCircle size={13} /><span>{fieldErrors.password}</span></div>}
             </div>
             <div className="form-group">
               <label className="form-label" htmlFor="m-reg-college">College / University</label>
-              <input id="m-reg-college" name="college" type="text" className="form-input" placeholder="IIT Delhi" value={form.college} onChange={handleChange} />
+              <div className="input-error-wrap">
+                <input key={`m-college-${shakeKey}`} id="m-reg-college" name="college" type="text" className={`form-input${fieldErrors.college ? ' is-invalid' : ''}`} placeholder="IIT Delhi" value={form.college} onChange={handleChange} />
+                {fieldErrors.college && <span className="input-error-icon" aria-hidden="true"><XCircle size={16} /></span>}
+              </div>
+              {fieldErrors.college && <div className="field-error-msg"><AlertCircle size={13} /><span>{fieldErrors.college}</span></div>}
             </div>
             <div className="form-row">
               <div className="form-group">
                 <label className="form-label" htmlFor="m-reg-branch">Branch</label>
-                <input id="m-reg-branch" name="branch" type="text" className="form-input" placeholder="Computer Science" value={form.branch} onChange={handleChange} />
+                <div className="input-error-wrap">
+                  <select key={`m-branch-${shakeKey}`} id="m-reg-branch" name="branch" className={`form-input${fieldErrors.branch ? ' is-invalid' : ''}`} value={form.branch} onChange={handleChange}><option value="">Select branch</option>{BRANCHES.map((b) => <option key={b} value={b}>{BRANCH_LABELS[b]}</option>)}</select>
+                  {fieldErrors.branch && <span className="input-error-icon" aria-hidden="true"><XCircle size={16} /></span>}
+                </div>
+                {fieldErrors.branch && <div className="field-error-msg"><AlertCircle size={13} /><span>{fieldErrors.branch}</span></div>}
               </div>
               <div className="form-group">
                 <label className="form-label" htmlFor="m-reg-gradYear">Grad Year</label>
-                <input id="m-reg-gradYear" name="gradYear" type="text" className="form-input" placeholder="2027" value={form.gradYear} onChange={handleChange} />
+                <div className="input-error-wrap">
+                  <input key={`m-grad-${shakeKey}`} id="m-reg-gradYear" name="gradYear" type="text" className={`form-input${fieldErrors.gradYear ? ' is-invalid' : ''}`} placeholder="2027" value={form.gradYear} onChange={handleChange} />
+                  {fieldErrors.gradYear && <span className="input-error-icon" aria-hidden="true"><XCircle size={16} /></span>}
+                </div>
+                {fieldErrors.gradYear && <div className="field-error-msg"><AlertCircle size={13} /><span>{fieldErrors.gradYear}</span></div>}
               </div>
             </div>
             <button type="submit" className="btn-primary" disabled={loading} style={{ marginTop: 8 }}>
@@ -309,15 +407,47 @@ export function OriginalRegisterPage() {
     gradYear: '',
   });
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [shakeKey, setShakeKey] = useState(0);
   const [loading, setLoading] = useState(false);
 
   const handleChange = (e) => {
-    setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
+    const { name, value } = e.target;
+    setForm((prev) => ({ ...prev, [name]: value }));
+    if (fieldErrors[name]) {
+      setFieldErrors((prev) => ({ ...prev, [name]: '' }));
+    }
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+
+    const errors = {};
+    if (!form.name.trim()) errors.name = 'Full name is required';
+    const cleanEmail = form.email.trim();
+    if (!cleanEmail) {
+      errors.email = 'Email is required';
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      errors.email = 'Enter a valid email address';
+    }
+    if (!form.password) {
+      errors.password = 'Password is required';
+    } else if (passwordProblem(form.password)) {
+      errors.password = passwordProblem(form.password);
+    }
+    if (!form.college.trim()) errors.college = 'College / University is required';
+    if (!form.branch.trim()) errors.branch = 'Branch is required';
+    if (!form.gradYear.trim()) errors.gradYear = 'Grad year is required';
+
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      setError('Please fix the errors before proceeding');
+      setShakeKey((k) => k + 1);
+      return;
+    }
+
+    setFieldErrors({});
     setLoading(true);
 
     try {
@@ -343,8 +473,8 @@ export function OriginalRegisterPage() {
             Your dream job<br />starts here.
           </h1>
           <p className="auth-left-desc">
-            Join 50,000+ students who have already cracked top product companies with
-            PlacePro's AI-powered prep stack.
+            Prepare for top product companies with PlacePro's aptitude,
+            coding, interview and resume tools in one place.
           </p>
         </div>
         <div className="auth-left-watermark">PlacePro</div>
@@ -415,16 +545,17 @@ export function OriginalRegisterPage() {
             <div className="form-row">
               <div className="form-group">
                 <label className="form-label" htmlFor="orig-reg-branch">Branch</label>
-                <input
+                <select
                   id="orig-reg-branch"
                   name="branch"
-                  type="text"
                   className="form-input"
-                  placeholder="Computer Science"
                   value={form.branch}
                   onChange={handleChange}
                   required
-                />
+                >
+                  <option value="">Select branch</option>
+                  {BRANCHES.map((b) => <option key={b} value={b}>{BRANCH_LABELS[b]}</option>)}
+                </select>
               </div>
               <div className="form-group">
                 <label className="form-label" htmlFor="orig-reg-gradYear">Grad Year</label>

@@ -15,6 +15,7 @@ import { resumeApi } from '../services/studentService';
 import html2canvas from 'html2canvas';
 import jsPDF from 'jspdf';
 import '../styles/student.css';
+import { authService } from '../services/authService';
 
 const TABS = [
   { id: 'personal', label: 'Personal Info' },
@@ -26,14 +27,14 @@ const TABS = [
   { id: 'experience', label: 'Experience' },
 ];
 
-const SAMPLE_DHRUV_RESUME = {
+const SAMPLE_RESUME = {
   personal: {
-    fullName: 'Dhruv Patil',
-    email: 'dhruvpatil1677@gmail.com',
-    phone: '+91 9328027022',
+    fullName: 'Aarav Sharma',
+    email: 'aarav.sharma@example.com',
+    phone: '+91 90000 00000',
     location: '',
-    linkedin: 'linkedin.com/in/dhruv-patil-6154803b1',
-    github: 'github.com/dpatil1677',
+    linkedin: 'linkedin.com/in/aarav-sharma-example',
+    github: 'github.com/aarav-sharma-example',
   },
   summary:
     'Computer Engineering student (9.22/10 CGPA) and aspiring Full-Stack Web Developer with hands-on experience building web applications using React, Node.js, Express, Laravel, PHP, and MySQL. Skilled in designing RESTful APIs, relational database schemas, JWT authentication, and responsive user interfaces. Focused on clean software architecture, backend API design, and delivering scalable web platforms.',
@@ -41,7 +42,7 @@ const SAMPLE_DHRUV_RESUME = {
     {
       id: 'edu_1',
       degree: 'Diploma in Computer Engineering',
-      institution: 'RK University',
+      institution: 'Demo Institute of Technology',
       field: '',
       startYear: '2024',
       endYear: '2027',
@@ -51,7 +52,7 @@ const SAMPLE_DHRUV_RESUME = {
     {
       id: 'edu_2',
       degree: 'Secondary Education (10th Grade)',
-      institution: 'Saint Francis School',
+      institution: 'Greenfield Public School',
       field: '',
       startYear: '',
       endYear: '',
@@ -136,8 +137,15 @@ const SAMPLE_DHRUV_RESUME = {
   experience: [],
 };
 
+// New students start with a blank resume holding their own name and email.
+// The sample is only loaded when they ask for it ("Load sample").
+function blankResume() {
+  const user = authService.getUser();
+  return normalizeResumeData({ personal: { fullName: user?.name || '', email: user?.email || '' } });
+}
+
 function normalizeResumeData(data) {
-  if (!data) return SAMPLE_DHRUV_RESUME;
+  if (!data) return blankResume();
   return {
     personal: {
       fullName: '',
@@ -167,7 +175,7 @@ function normalizeResumeData(data) {
 
 export default function ResumePage() {
   const [activeTab, setActiveTab] = useState('personal');
-  const [resumeData, setResumeData] = useState(SAMPLE_DHRUV_RESUME);
+  const [resumeData, setResumeData] = useState(blankResume);
   const [newSkill, setNewSkill] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -182,11 +190,11 @@ export default function ResumePage() {
         if (data && (data.personal?.fullName || data.education?.length > 0 || data.projects?.length > 0)) {
           setResumeData(normalizeResumeData(data));
         } else {
-          setResumeData(SAMPLE_DHRUV_RESUME);
+          setResumeData(blankResume());
         }
       })
       .catch(() => {
-        setResumeData(SAMPLE_DHRUV_RESUME);
+        setResumeData(blankResume());
       })
       .finally(() => setLoading(false));
   }, []);
@@ -403,8 +411,8 @@ export default function ResumePage() {
   };
 
   const handleLoadSample = () => {
-    if (window.confirm('Load sample resume data (Dhruv Patil template)? Any unsaved edits will be replaced.')) {
-      setResumeData(SAMPLE_DHRUV_RESUME);
+    if (window.confirm('Load sample resume data (Aarav Sharma template)? Any unsaved edits will be replaced.')) {
+      setResumeData(SAMPLE_RESUME);
     }
   };
 
@@ -754,7 +762,7 @@ export default function ResumePage() {
                       <input
                         type="text"
                         className="resume-form-input"
-                        placeholder="e.g. Dhruv Patil"
+                        placeholder="e.g. Aarav Sharma"
                         value={resumeData.personal.fullName || ''}
                         onChange={(e) => handleChangePersonal('fullName', e.target.value)}
                       />
@@ -766,7 +774,7 @@ export default function ResumePage() {
                         <input
                           type="email"
                           className="resume-form-input"
-                          placeholder="dhruvpatil1677@gmail.com"
+                          placeholder="aarav.sharma@example.com"
                           value={resumeData.personal.email || ''}
                           onChange={(e) => handleChangePersonal('email', e.target.value)}
                         />
@@ -776,7 +784,7 @@ export default function ResumePage() {
                         <input
                           type="text"
                           className="resume-form-input"
-                          placeholder="+91 9328027022"
+                          placeholder="+91 90000 00000"
                           value={resumeData.personal.phone || ''}
                           onChange={(e) => handleChangePersonal('phone', e.target.value)}
                         />
@@ -789,7 +797,7 @@ export default function ResumePage() {
                         <input
                           type="text"
                           className="resume-form-input"
-                          placeholder="linkedin.com/in/dhruv-patil-6154803b1"
+                          placeholder="linkedin.com/in/aarav-sharma-example"
                           value={resumeData.personal.linkedin || ''}
                           onChange={(e) => handleChangePersonal('linkedin', e.target.value)}
                         />
@@ -799,7 +807,7 @@ export default function ResumePage() {
                         <input
                           type="text"
                           className="resume-form-input"
-                          placeholder="github.com/dpatil1677"
+                          placeholder="github.com/aarav-sharma-example"
                           value={resumeData.personal.github || ''}
                           onChange={(e) => handleChangePersonal('github', e.target.value)}
                         />
@@ -865,7 +873,7 @@ export default function ResumePage() {
                             <input
                               type="text"
                               className="resume-form-input"
-                              placeholder="e.g. RK University or Saint Francis School"
+                              placeholder="e.g. Demo Institute of Technology or Greenfield Public School"
                               value={edu.institution || ''}
                               onChange={(e) => handleUpdateEducation(i, 'institution', e.target.value)}
                             />

@@ -136,15 +136,14 @@ export default function AdminDashboard() {
         <div className="card">
           <div style={{ padding: '20px 22px 16px' }}>
             <div className="card-title">Placement Trend</div>
-            <div className="card-subtitle">Students placed per month (actual DB data)</div>
+            <div className="card-subtitle">
+              Students placed per month, last 6 months
+              {stats?.placedWithoutDate > 0 && ` · ${stats.placedWithoutDate} placed with no date not shown`}
+            </div>
           </div>
           <div style={{ padding: '0 22px 20px' }}>
             <ResponsiveContainer width="100%" height={240}>
-              <AreaChart data={stats?.recentDrives?.length ? [
-                { month: 'Jan', placed: 0 },
-                { month: 'Feb', placed: 0 },
-                { month: 'Mar', placed: stats?.placedStudents || 0 },
-              ] : [{ month: 'Now', placed: stats?.placedStudents || 0 }]}>
+              <AreaChart data={stats?.placementTrend || []}>
                 <defs>
                   <linearGradient id="placedGrad" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="5%" stopColor="#0062ff" stopOpacity={0.2} />
@@ -153,7 +152,7 @@ export default function AdminDashboard() {
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="#f3f4f6" vertical={false} />
                 <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#9ca3af' }} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fontSize: 11, fill: '#9ca3af' }} axisLine={false} tickLine={false} width={28} />
+                <YAxis tick={{ fontSize: 11, fill: '#9ca3af' }} axisLine={false} tickLine={false} width={28} allowDecimals={false} />
                 <Tooltip contentStyle={{ borderRadius: '8px', border: '1px solid #e5e7eb', fontSize: '12px' }} />
                 <Area type="monotone" dataKey="placed" stroke="#0062ff" strokeWidth={2} fill="url(#placedGrad)" />
               </AreaChart>

@@ -25,7 +25,7 @@ export default function CompaniesPage() {
       c.category.toLowerCase().includes(search.toLowerCase()) ||
       c.industry?.toLowerCase().includes(search.toLowerCase());
     const matchesDiff =
-      selectedDifficulty === 'ALL' || c.difficulty.toUpperCase() === selectedDifficulty;
+      selectedDifficulty === 'ALL' || c.difficulty?.toUpperCase() === selectedDifficulty;
     return matchesSearch && matchesDiff;
   });
 
@@ -52,7 +52,7 @@ export default function CompaniesPage() {
         </div>
 
         <div style={{ display: 'flex', gap: '8px' }}>
-          {['ALL', 'EASY', 'MEDIUM', 'HARD'].map((diff) => (
+          {['ALL', ...['EASY', 'MEDIUM', 'HARD'].filter((d) => companies.some((c) => c.difficulty?.toUpperCase() === d))].map((diff) => (
             <button
               key={diff}
               className={`coding-filter-btn ${selectedDifficulty === diff ? 'active' : ''}`}

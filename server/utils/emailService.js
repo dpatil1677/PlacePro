@@ -173,6 +173,10 @@ export async function sendOtpEmail(email, otp) {
   }
 
   if (!transporter) {
+    // Never print codes in production logs: fail instead.
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error('Email delivery failed: no email provider is configured.');
+    }
     // If SMTP credentials are not yet configured in .env, log clearly for development
     console.warn('[EMAIL WARNING] SMTP credentials not configured in environment variables (SMTP_USER/SMTP_PASS).');
     console.log(`[DEVELOPMENT OTP DISPATCH] To: ${email} | OTP: ${otp}`);

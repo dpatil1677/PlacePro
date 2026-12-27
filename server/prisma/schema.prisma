@@ -16,6 +16,8 @@ model User {
   college   String?
   branch    String?
   gradYear  String?
+  // Raised on password change; tokens carrying an older value stop working.
+  tokenVersion Int   @default(0)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -79,6 +81,9 @@ model Drive {
   date        String
   deadline    String?
   eligibility String?
+  // Structured eligibility. Empty list = open to every branch / year.
+  eligibleBranches String[] @default([])
+  eligibleYears    String[] @default([])
   package     String?
   location    String?
   description String?
@@ -169,6 +174,7 @@ model CodingProblem {
   constraints String?  // JSON string
   starterCode String?  // JSON string per language
   testCases   String?  // JSON string: [{input, expectedOutput}]
+  runner      String?  // JSON string: how to call the student's code (see utils/codeHarness.js)
   companies   String?  // JSON string array
   acceptance  String?  // e.g. "68.3%"
   createdAt   DateTime @default(now())

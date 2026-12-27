@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import LandingPage from './pages/LandingPage';
 import LoginPage from './pages/LoginPage';
@@ -11,7 +12,6 @@ import ResumePage from './pages/ResumePage';
 import AptitudePage from './pages/AptitudePage';
 import AptitudeTestPage from './pages/AptitudeTestPage';
 import CodingPage from './pages/CodingPage';
-import CodingProblemPage from './pages/CodingProblemPage';
 import InterviewPage from './pages/InterviewPage';
 import InterviewSimPage from './pages/InterviewSimPage';
 import CompaniesPage from './pages/CompaniesPage';
@@ -28,6 +28,10 @@ import AdminReports from './pages/AdminReports';
 import AdminNotifications from './pages/AdminNotifications';
 import AdminSettings from './pages/AdminSettings';
 import ProtectedRoute from './components/ProtectedRoute';
+import ErrorBoundary from './components/ErrorBoundary';
+
+// The code editor is large; load it only on the coding problem page.
+const CodingProblemPage = lazy(() => import('./pages/CodingProblemPage'));
 
 function StudentRoute({ children }) {
   return (
@@ -48,6 +52,7 @@ function AdminRoute({ children }) {
 export default function App() {
   return (
     <BrowserRouter>
+      <ErrorBoundary>
       <Routes>
         {/* Public routes */}
         <Route path="/" element={<LandingPage />} />
@@ -64,7 +69,7 @@ export default function App() {
         <Route path="/student/aptitude" element={<StudentRoute><AptitudePage /></StudentRoute>} />
         <Route path="/student/aptitude/test/:id" element={<StudentRoute><AptitudeTestPage /></StudentRoute>} />
         <Route path="/student/coding" element={<StudentRoute><CodingPage /></StudentRoute>} />
-        <Route path="/student/coding/:id" element={<StudentRoute><CodingProblemPage /></StudentRoute>} />
+        <Route path="/student/coding/:id" element={<StudentRoute><Suspense fallback={null}><CodingProblemPage /></Suspense></StudentRoute>} />
         <Route path="/student/interview" element={<StudentRoute><InterviewPage /></StudentRoute>} />
         <Route path="/student/interview/:topicId" element={<StudentRoute><InterviewSimPage /></StudentRoute>} />
         <Route path="/student/companies" element={<StudentRoute><CompaniesPage /></StudentRoute>} />
@@ -86,6 +91,7 @@ export default function App() {
         {/* Catch-all */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      </ErrorBoundary>
     </BrowserRouter>
   );
 }

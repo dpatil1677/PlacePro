@@ -1,57 +1,77 @@
 import { PrismaClient } from '@prisma/client';
-import { readFileSync } from 'fs';
-import { fileURLToPath } from 'url';
-import { dirname, join } from 'path';
+import bcrypt from 'bcryptjs';
 
 import { getAllStudents } from '../data/students.js';
 import { getAllDrives } from '../data/drives.js';
 import { getAllQuestions } from '../data/questions.js';
 import { companies } from '../data/companies.js';
 import { problems } from '../data/coding.js';
+import { codingTests } from '../data/codingTests.js';
 import { tests } from '../data/aptitude.js';
 import { topics } from '../data/interviews.js';
 import { getResumeByUserId } from '../data/resumes.js';
 import { getProgressByUserId } from '../data/progress.js';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
-
 const prisma = new PrismaClient();
 
+// Seed data uses DD/MM/YYYY; the admin form and deadline logic use YYYY-MM-DD.
+const toIsoDate = (v) => {
+  const m = typeof v === 'string' && v.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : v;
+};
+const companyIdFor = (name) => companies.find((c) => c.name.toLowerCase() === String(name).toLowerCase())?.id || null;
+
 async function main() {
+  if (process.env.NODE_ENV === 'production') {
+    console.log('⏭️  Skipping demo seed in production. Use scripts/create_admin.mjs to create an admin.');
+    return;
+  }
+
   console.log('🌱 Seeding database...');
 
-  // 1. Users
-  const usersPath = join(__dirname, '../data/users.json');
-  const rawUsers = JSON.parse(readFileSync(usersPath, 'utf-8'));
+  // 1. Users: made-up demo accounts. Passwords come from env vars, never from git.
+  const demoUsers = [
+    {
+      id: '1',
+      email: 'student@example.com',
+      passwordEnv: 'SEED_STUDENT_PASSWORD',
+      role: 'student',
+      name: 'Demo Student',
+      college: 'Demo Institute of Technology',
+      branch: 'Computer Science',
+      gradYear: '2027',
+    },
+    {
+      id: '2',
+      email: 'admin@example.com',
+      passwordEnv: 'SEED_ADMIN_PASSWORD',
+      role: 'admin',
+      name: 'Demo Admin',
+      college: 'Demo Institute of Technology',
+      branch: 'Administration',
+      gradYear: '',
+    },
+  ];
 
-  for (const u of rawUsers) {
+  let seededUsers = 0;
+  for (const { passwordEnv, ...u } of demoUsers) {
+    const plain = process.env[passwordEnv];
+    if (!plain) {
+      console.log(`⏭️  Skipping ${u.email}: set ${passwordEnv} to create it.`);
+      continue;
+    }
+    const password = await bcrypt.hash(plain, 12);
     await prisma.user.upsert({
       where: { email: u.email },
-      update: {
-        name: u.name,
-        password: u.password,
-        role: u.role,
-        college: u.college,
-        branch: u.branch,
-        gradYear: u.gradYear,
-      },
-      create: {
-        id: String(u.id),
-        email: u.email,
-        password: u.password,
-        role: u.role,
-        name: u.name,
-        college: u.college,
-        branch: u.branch,
-        gradYear: u.gradYear,
-      },
+      update: { ...u, id: undefined, password },
+      create: { ...u, password },
     });
+    seededUsers++;
   }
-  console.log(`✅ Seeded ${rawUsers.length} users`);
+  console.log(`✅ Seeded ${seededUsers} demo users`);
 
   // 2. Resumes
-  const userIdsWithResumes = ['1', '1791262201154'];
+  const userIdsWithResumes = ['1'];
   for (const uid of userIdsWithResumes) {
     const resData = getResumeByUserId(uid);
     if (resData) {
@@ -156,56 +176,6 @@ async function main() {
   }
   console.log(`✅ Seeded ${allStudents.length} directory students`);
 
-  // 5. Drives
-  const allDrives = getAllDrives();
-  for (const d of allDrives) {
-    await prisma.drive.upsert({
-      where: { id: d.id },
-      update: {
-        company: d.company,
-        abbr: d.abbr,
-        title: d.title,
-        status: d.status,
-        date: d.date,
-        eligibility: d.eligibility,
-        package: d.package,
-        registered: d.registered || 0,
-      },
-      create: {
-        id: d.id,
-        company: d.company,
-        abbr: d.abbr,
-        title: d.title,
-        status: d.status,
-        date: d.date,
-        eligibility: d.eligibility,
-        package: d.package,
-        registered: d.registered || 0,
-      },
-    });
-  }
-  console.log(`✅ Seeded ${allDrives.length} recruitment drives`);
-
-  // 6. Questions
-  const allQuestions = getAllQuestions();
-  for (const q of allQuestions) {
-    await prisma.question.upsert({
-      where: { id: q.id },
-      update: {
-        category: q.category,
-        difficulty: q.difficulty,
-        question: q.question,
-      },
-      create: {
-        id: q.id,
-        category: q.category,
-        difficulty: q.difficulty,
-        question: q.question,
-      },
-    });
-  }
-  console.log(`✅ Seeded ${allQuestions.length} questions`);
-
   // 7. Companies
   for (const c of companies) {
     await prisma.company.upsert({
@@ -239,6 +209,61 @@ async function main() {
   }
   console.log(`✅ Seeded ${companies.length} companies`);
 
+  // 5. Drives
+  const allDrives = getAllDrives();
+  for (const d of allDrives) {
+    await prisma.drive.upsert({
+      where: { id: d.id },
+      update: {
+        company: d.company,
+        companyId: companyIdFor(d.company),
+        abbr: d.abbr,
+        title: d.title,
+        status: d.status,
+        date: toIsoDate(d.date),
+        deadline: toIsoDate(d.deadline) || null,
+        eligibility: d.eligibility,
+        package: d.package,
+        registered: d.registered || 0,
+      },
+      create: {
+        id: d.id,
+        company: d.company,
+        companyId: companyIdFor(d.company),
+        abbr: d.abbr,
+        title: d.title,
+        status: d.status,
+        date: toIsoDate(d.date),
+        deadline: toIsoDate(d.deadline) || null,
+        eligibility: d.eligibility,
+        package: d.package,
+        registered: d.registered || 0,
+      },
+    });
+  }
+  console.log(`✅ Seeded ${allDrives.length} recruitment drives`);
+
+  // 6. Questions
+  const allQuestions = getAllQuestions();
+  for (const q of allQuestions) {
+    await prisma.question.upsert({
+      where: { id: q.id },
+      update: {
+        category: q.category,
+        difficulty: q.difficulty,
+        question: q.question,
+      },
+      create: {
+        id: q.id,
+        category: q.category,
+        difficulty: q.difficulty,
+        question: q.question,
+      },
+    });
+  }
+  console.log(`✅ Seeded ${allQuestions.length} questions`);
+
+
   // 8. Coding Problems
   for (const p of problems) {
     await prisma.codingProblem.upsert({
@@ -251,6 +276,10 @@ async function main() {
         examples: JSON.stringify(p.examples || []),
         constraints: JSON.stringify(p.constraints || []),
         starterCode: JSON.stringify(p.starterCode || {}),
+        ...(codingTests[p.id] && {
+          runner: JSON.stringify(codingTests[p.id].runner),
+          testCases: JSON.stringify(codingTests[p.id].testCases),
+        }),
       },
       create: {
         id: p.id,
@@ -261,6 +290,10 @@ async function main() {
         examples: JSON.stringify(p.examples || []),
         constraints: JSON.stringify(p.constraints || []),
         starterCode: JSON.stringify(p.starterCode || {}),
+        ...(codingTests[p.id] && {
+          runner: JSON.stringify(codingTests[p.id].runner),
+          testCases: JSON.stringify(codingTests[p.id].testCases),
+        }),
       },
     });
   }
@@ -273,6 +306,7 @@ async function main() {
       update: {
         title: t.title,
         category: t.category,
+        difficulty: t.difficulty || 'Medium',
         duration: t.duration || 15,
         totalQuestions: t.questions || (t.questions_data ? t.questions_data.length : 10),
         questionsData: JSON.stringify(t.questions_data || []),
@@ -281,6 +315,7 @@ async function main() {
         id: t.id,
         title: t.title,
         category: t.category,
+        difficulty: t.difficulty || 'Medium',
         duration: t.duration || 15,
         totalQuestions: t.questions || (t.questions_data ? t.questions_data.length : 10),
         questionsData: JSON.stringify(t.questions_data || []),

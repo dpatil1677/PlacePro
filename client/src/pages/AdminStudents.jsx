@@ -6,6 +6,7 @@ import {
 import AdminLayout from '../components/AdminLayout';
 import { adminStudentsApi } from '../services/adminService';
 import '../styles/admin.css';
+import { BRANCHES, BRANCH_LABELS, normalizeBranch } from '../utils/branches';
 
 const PAGE_SIZE = 10;
 
@@ -21,7 +22,7 @@ function StudentModal({ student, onClose, onSaved }) {
   const [form, setForm] = useState({
     name: student?.name || '',
     email: student?.email || '',
-    branch: student?.branch || '',
+    branch: student?.branch ? normalizeBranch(student.branch) : '',
     gradYear: student?.gradYear || '',
     status: student?.status || 'Active',
     placed: student?.placed || false,
@@ -88,7 +89,7 @@ function StudentModal({ student, onClose, onSaved }) {
             <div className="form-grid-2">
               <div className="form-row">
                 <label className="form-label">Branch *</label>
-                <input className="form-input" name="branch" value={form.branch} onChange={handleChange} placeholder="e.g. Computer Science" />
+                <select className="form-select" name="branch" value={form.branch} onChange={handleChange}><option value="">Select branch</option>{BRANCHES.map((b) => <option key={b} value={b}>{BRANCH_LABELS[b]}</option>)}</select>
               </div>
               <div className="form-row">
                 <label className="form-label">Graduation Year *</label>

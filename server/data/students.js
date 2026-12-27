@@ -2,8 +2,8 @@
 let students = [
   {
     id: 's1',
-    name: 'Dhruv',
-    email: 'dpatil380@rku.ac.in',
+    name: 'Aarav',
+    email: 'aarav.demo@example.com',
     branch: 'Computer',
     gradYear: '2026',
     readiness: 52,

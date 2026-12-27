@@ -884,4 +884,98 @@
   }
 }
 
+/* ============================================
+   INLINE FIELD VALIDATION & SHAKE ANIMATION
+   ============================================ */
+@keyframes authShake {
+  0%, 100% { transform: translateX(0); }
+  20%, 60% { transform: translateX(-5px); }
+  40%, 80% { transform: translateX(5px); }
+}
 
+@keyframes authBannerSlide {
+  0% { opacity: 0; transform: translateY(-6px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+.input-error-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.form-input.is-invalid {
+  border-color: #ef4444;
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.14);
+  padding-right: 36px;
+  animation: authShake 0.36s ease;
+}
+
+.form-input.is-invalid:focus {
+  border-color: #dc2626;
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.22);
+}
+
+.input-error-icon {
+  position: absolute;
+  right: 11px;
+  color: #ef4444;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.field-error-msg {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 5px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #ef4444;
+  line-height: 1.3;
+  animation: authBannerSlide 0.2s ease;
+}
+
+.field-error-msg svg {
+  flex-shrink: 0;
+}
+
+.form-error-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: rgba(239, 68, 68, 0.08);
+  border: 1px solid rgba(239, 68, 68, 0.28);
+  color: #dc2626;
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 16px;
+  animation: authBannerSlide 0.25s ease;
+}
+
+.form-error-banner svg {
+  flex-shrink: 0;
+}
+
+
+
+
+/* Hint shown while the lamp is off, so the form is easy to find */
+.lamp-hint {
+  display: inline-flex; align-items: center; gap: 10px;
+  padding: 12px 20px; border-radius: 999px; cursor: pointer;
+  background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #e2e8f0; font-size: 14px; font-weight: 600; letter-spacing: 0.01em;
+  transition: background 0.2s, border-color 0.2s;
+}
+.lamp-hint:hover, .lamp-hint:focus-visible { background: rgba(255, 255, 255, 0.12); border-color: rgba(255, 214, 102, 0.6); }
+.lamp-hint-dot {
+  width: 8px; height: 8px; border-radius: 50%; background: #ffd666;
+  box-shadow: 0 0 10px #ffd666; animation: lampHintPulse 1.6s ease-in-out infinite;
+}
+@keyframes lampHintPulse { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .lamp-hint-dot { animation: none; } }

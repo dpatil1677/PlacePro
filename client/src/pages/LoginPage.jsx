@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, Sparkles, CheckCircle2 } from 'lucide-react';
+import { ArrowRight, Sparkles, CheckCircle2, AlertCircle, XCircle } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import PlaceProLogo from '../components/PlaceProLogo';
 import { authService } from '../services/authService';
@@ -37,7 +37,11 @@ export default function LoginPage() {
     return localStorage.getItem('pp_remembered_email') || '';
   });
   const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState(() =>
+    new URLSearchParams(window.location.search).has('expired') ? 'Your session has expired. Please sign in again.' : ''
+  );
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [shakeKey, setShakeKey] = useState(0);
   const [loading, setLoading] = useState(false);
 
   // Lamp state: starts OFF by default as requested
@@ -54,6 +58,26 @@ export default function LoginPage() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+
+    const errors = {};
+    const cleanEmail = email.trim();
+    if (!cleanEmail) {
+      errors.email = 'Email is required';
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      errors.email = 'Enter a valid email address';
+    }
+    if (!password) {
+      errors.password = 'Password is required';
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      setError('Please fix the errors before proceeding');
+      setShakeKey((k) => k + 1);
+      return;
+    }
+
+    setFieldErrors({});
     setLoading(true);
 
     try {
@@ -179,6 +203,12 @@ export default function LoginPage() {
           On mobile this panel is replaced by .lamp-mobile-panel below
           ========================================================================= */}
       <div className={`lamp-right-panel lamp-right-desktop ${isLampOn ? 'lit' : 'dark'}`}>
+        {!isLampOn && (
+          <button type="button" className="lamp-hint" onClick={toggleLamp}>
+            <span className="lamp-hint-dot" aria-hidden="true" />
+            Turn on the lamp to sign in
+          </button>
+        )}
         <AnimatePresence>
           {isLampOn && (
             /* Lamp ON: The clean, modern PlacePro Login Form slides & fades in smoothly */
@@ -200,33 +230,72 @@ export default function LoginPage() {
                 Enter your credentials to access your account.
               </p>
 
-              {error && <div className="form-error">{error}</div>}
+              {error && (
+                <div key={`banner-${shakeKey}`} className="form-error-banner">
+                  <XCircle size={16} />
+                  <span>{error}</span>
+                </div>
+              )}
 
               <form onSubmit={handleSubmit} noValidate>
                 <div className="form-group">
                   <label className="form-label" htmlFor="login-email">Email</label>
-                  <input
-                    id="login-email"
-                    type="email"
-                    className="form-input"
-                    placeholder="name@university.edu"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    autoComplete="email"
-                  />
+                  <div className="input-error-wrap">
+                    <input
+                      key={`email-${shakeKey}`}
+                      id="login-email"
+                      type="email"
+                      className={`form-input${fieldErrors.email ? ' is-invalid' : ''}`}
+                      placeholder="name@university.edu"
+                      value={email}
+                      onChange={(e) => {
+                        setEmail(e.target.value);
+                        if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: '' }));
+                      }}
+                      autoComplete="email"
+                    />
+                    {fieldErrors.email && (
+                      <span className="input-error-icon" aria-hidden="true">
+                        <XCircle size={16} />
+                      </span>
+                    )}
+                  </div>
+                  {fieldErrors.email && (
+                    <div className="field-error-msg">
+                      <AlertCircle size={13} />
+                      <span>{fieldErrors.email}</span>
+                    </div>
+                  )}
                 </div>
 
                 <div className="form-group">
                   <label className="form-label" htmlFor="login-password">Password</label>
-                  <input
-                    id="login-password"
-                    type="password"
-                    className="form-input"
-                    placeholder="········"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    autoComplete="current-password"
-                  />
+                  <div className="input-error-wrap">
+                    <input
+                      key={`pass-${shakeKey}`}
+                      id="login-password"
+                      type="password"
+                      className={`form-input${fieldErrors.password ? ' is-invalid' : ''}`}
+                      placeholder="········"
+                      value={password}
+                      onChange={(e) => {
+                        setPassword(e.target.value);
+                        if (fieldErrors.password) setFieldErrors((prev) => ({ ...prev, password: '' }));
+                      }}
+                      autoComplete="current-password"
+                    />
+                    {fieldErrors.password && (
+                      <span className="input-error-icon" aria-hidden="true">
+                        <XCircle size={16} />
+                      </span>
+                    )}
+                  </div>
+                  {fieldErrors.password && (
+                    <div className="field-error-msg">
+                      <AlertCircle size={13} />
+                      <span>{fieldErrors.password}</span>
+                    </div>
+                  )}
                 </div>
 
                 <div className="auth-options-row">
@@ -278,33 +347,72 @@ export default function LoginPage() {
             Enter your credentials to access your account.
           </p>
 
-          {error && <div className="form-error">{error}</div>}
+          {error && (
+            <div key={`m-banner-${shakeKey}`} className="form-error-banner">
+              <XCircle size={16} />
+              <span>{error}</span>
+            </div>
+          )}
 
           <form onSubmit={handleSubmit} noValidate>
             <div className="form-group">
               <label className="form-label" htmlFor="m-login-email">Email</label>
-              <input
-                id="m-login-email"
-                type="email"
-                className="form-input"
-                placeholder="name@university.edu"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                autoComplete="email"
-              />
+              <div className="input-error-wrap">
+                <input
+                  key={`m-email-${shakeKey}`}
+                  id="m-login-email"
+                  type="email"
+                  className={`form-input${fieldErrors.email ? ' is-invalid' : ''}`}
+                  placeholder="name@university.edu"
+                  value={email}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: '' }));
+                  }}
+                  autoComplete="email"
+                />
+                {fieldErrors.email && (
+                  <span className="input-error-icon" aria-hidden="true">
+                    <XCircle size={16} />
+                  </span>
+                )}
+              </div>
+              {fieldErrors.email && (
+                <div className="field-error-msg">
+                  <AlertCircle size={13} />
+                  <span>{fieldErrors.email}</span>
+                </div>
+              )}
             </div>
 
             <div className="form-group">
               <label className="form-label" htmlFor="m-login-password">Password</label>
-              <input
-                id="m-login-password"
-                type="password"
-                className="form-input"
-                placeholder="········"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                autoComplete="current-password"
-              />
+              <div className="input-error-wrap">
+                <input
+                  key={`m-pass-${shakeKey}`}
+                  id="m-login-password"
+                  type="password"
+                  className={`form-input${fieldErrors.password ? ' is-invalid' : ''}`}
+                  placeholder="········"
+                  value={password}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    if (fieldErrors.password) setFieldErrors((prev) => ({ ...prev, password: '' }));
+                  }}
+                  autoComplete="current-password"
+                />
+                {fieldErrors.password && (
+                  <span className="input-error-icon" aria-hidden="true">
+                    <XCircle size={16} />
+                  </span>
+                )}
+              </div>
+              {fieldErrors.password && (
+                <div className="field-error-msg">
+                  <AlertCircle size={13} />
+                  <span>{fieldErrors.password}</span>
+                </div>
+              )}
             </div>
 
             <div className="auth-options-row">
@@ -352,12 +460,36 @@ export function OriginalLoginPage() {
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState(() =>
+    new URLSearchParams(window.location.search).has('expired') ? 'Your session has expired. Please sign in again.' : ''
+  );
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [shakeKey, setShakeKey] = useState(0);
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+
+    const errors = {};
+    const cleanEmail = email.trim();
+    if (!cleanEmail) {
+      errors.email = 'Email is required';
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      errors.email = 'Enter a valid email address';
+    }
+    if (!password) {
+      errors.password = 'Password is required';
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      setError('Please fix the errors before proceeding');
+      setShakeKey((k) => k + 1);
+      return;
+    }
+
+    setFieldErrors({});
     setLoading(true);
 
     try {

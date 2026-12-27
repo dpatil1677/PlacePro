@@ -2,9 +2,10 @@ import { useState, useEffect } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, FileText, BookOpen, Code2, MessageSquare,
-  Building2, TrendingUp, LogOut, Menu, X, Bell,
+  Building2, TrendingUp, LogOut, Menu, X,
 } from 'lucide-react';
 import PlaceProLogo from './PlaceProLogo';
+import NotificationBell from './NotificationBell';
 import { authService } from '../services/authService';
 import '../styles/dashboard.css';
 
@@ -57,6 +58,9 @@ export default function StudentLayout({ children }) {
         </button>
         <div className="mobile-header-logo">
           <PlaceProLogo size="sm" dark />
+        </div>
+        <div className="mobile-header-bell">
+          <NotificationBell />
         </div>
       </div>
 
@@ -116,9 +120,7 @@ export default function StudentLayout({ children }) {
         <header className="dashboard-header">
           <div className="dashboard-header-spacer" />
           <div className="dashboard-header-actions">
-            <button className="header-icon-btn" aria-label="Notifications">
-              <Bell size={18} />
-            </button>
+            <NotificationBell />
           </div>
         </header>
         <div className="dashboard-content">

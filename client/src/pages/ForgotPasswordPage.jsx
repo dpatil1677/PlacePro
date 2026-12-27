@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, CheckCircle2, KeyRound, Lock, Eye, EyeOff, Clock, RotateCcw } from 'lucide-react';
 import PlaceProLogo from '../components/PlaceProLogo';
 import { authService } from '../services/authService';
+import { passwordProblem } from '../utils/passwordPolicy';
 import '../styles/auth.css';
 
 export default function ForgotPasswordPage() {
@@ -217,8 +218,9 @@ export default function ForgotPasswordPage() {
       return;
     }
 
-    if (newPassword.length < 6) {
-      setError('Password must be at least 6 characters.');
+    const pwProblem = passwordProblem(newPassword);
+    if (pwProblem) {
+      setError(pwProblem);
       return;
     }
 
@@ -482,7 +484,7 @@ export default function ForgotPasswordPage() {
 
             <h2 className="auth-form-heading" style={{ fontSize: 24, marginBottom: 8 }}>Set new password</h2>
             <p className="auth-form-subheading" style={{ marginBottom: 24, lineHeight: 1.5 }}>
-              Choose a secure password for your account (minimum 6 characters).
+              Choose a secure password for your account (at least 10 characters, with uppercase, lowercase and a number).
             </p>
 
             <form onSubmit={handleResetPassword}>
@@ -493,11 +495,11 @@ export default function ForgotPasswordPage() {
                     id="new-password"
                     type={showNewPassword ? 'text' : 'password'}
                     className="form-input"
-                    placeholder="Enter at least 6 characters"
+                    placeholder="At least 10 characters"
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     required
-                    minLength={6}
+                    minLength={10}
                     disabled={loading}
                     autoComplete="new-password"
                   />
@@ -524,7 +526,7 @@ export default function ForgotPasswordPage() {
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     required
-                    minLength={6}
+                    minLength={10}
                     disabled={loading}
                     autoComplete="new-password"
                   />

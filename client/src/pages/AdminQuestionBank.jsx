@@ -199,7 +199,7 @@ function AptitudeTestModal({ editing, onClose, onSave }) {
               <div className="form-row">
                 <label className="form-label">Category</label>
                 <select className="form-select" value={form.category} onChange={e => setForm(f => ({ ...f, category: e.target.value }))}>
-                  {['Quantitative', 'Logical Reasoning', 'Verbal', 'Data Interpretation', 'Mixed'].map(c => <option key={c}>{c}</option>)}
+                  {[...new Set(['Quantitative', 'Logical', 'Verbal', 'Technical', 'Data Interpretation', 'Mixed', form.category].filter(Boolean))].map(c => <option key={c}>{c}</option>)}
                 </select>
               </div>
               <div className="form-row">
@@ -382,6 +382,7 @@ function CodingProblemModal({ editing, onClose, onSave }) {
   );
   const [starterJS, setStarterJS] = useState(editing?.starterCode?.javascript || '// Write your solution here\nfunction solution() {\n  \n}');
   const [starterPY, setStarterPY] = useState(editing?.starterCode?.python || '# Write your solution here\ndef solution():\n    pass');
+  const [runnerText, setRunnerText] = useState(editing?.runner ? JSON.stringify(editing.runner, null, 2) : '');
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState('');
 
@@ -392,15 +393,21 @@ function CodingProblemModal({ editing, onClose, onSave }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!form.title || !form.description) { setErr('Title and description required.'); return; }
+    let runner = null;
+    if (runnerText.trim()) {
+      try { runner = JSON.parse(runnerText); } catch { setErr('Runner settings must be valid JSON.'); return; }
+    }
     setSaving(true);
     try {
       const payload = {
         ...form,
+        runner,
         companies: form.companies.split(',').map(s => s.trim()).filter(Boolean),
         testCases,
-        starterCode: { javascript: starterJS, python: starterPY },
-        examples: [],
-        constraints: [],
+        // Keep fields this form does not edit (other languages, examples, constraints).
+        starterCode: { ...(editing?.starterCode || {}), javascript: starterJS, python: starterPY },
+        examples: editing?.examples || [],
+        constraints: editing?.constraints || [],
       };
       const res = editing
         ? await adminCodingApi.update(editing.id, payload)
@@ -463,11 +470,11 @@ function CodingProblemModal({ editing, onClose, onSave }) {
                   <div style={{ display: 'flex', gap: 8 }}>
                     <div style={{ flex: 1 }}>
                       <label style={{ fontSize: 11, color: '#6b7280' }}>Input</label>
-                      <input className="form-input" style={{ marginTop: 3, padding: '6px 10px', fontSize: 12, fontFamily: 'monospace' }} value={tc.input} onChange={e => updateTC(i, 'input', e.target.value)} placeholder="e.g. nums = [2,7,11,15], target = 9" />
+                      <input className="form-input" style={{ marginTop: 3, padding: '6px 10px', fontSize: 12, fontFamily: 'monospace' }} value={tc.input} onChange={e => updateTC(i, 'input', e.target.value)} placeholder='JSON list of arguments, e.g. [[2,7,11,15], 9]' />
                     </div>
                     <div style={{ flex: 1 }}>
                       <label style={{ fontSize: 11, color: '#6b7280' }}>Expected Output</label>
-                      <input className="form-input" style={{ marginTop: 3, padding: '6px 10px', fontSize: 12, fontFamily: 'monospace' }} value={tc.expectedOutput} onChange={e => updateTC(i, 'expectedOutput', e.target.value)} placeholder="e.g. [0,1]" />
+                      <input className="form-input" style={{ marginTop: 3, padding: '6px 10px', fontSize: 12, fontFamily: 'monospace' }} value={tc.expectedOutput} onChange={e => updateTC(i, 'expectedOutput', e.target.value)} placeholder='JSON, e.g. [0,1]' />
                     </div>
                   </div>
                 </div>
@@ -475,6 +482,25 @@ function CodingProblemModal({ editing, onClose, onSave }) {
               </div>
             ))}
             <button type="button" className="btn-secondary" style={{ marginBottom: 16 }} onClick={addTC}><Plus size={13} /> Add Test Case</button>
+            <div style={{ fontSize: 11.5, color: '#6b7280', margin: '-8px 0 14px' }}>
+              The first 2 cases are shown to students on Run; the rest are hidden and used on Submit.
+            </div>
+
+            {/* Runner settings */}
+            <div className="form-row">
+              <label className="form-label">Runner settings (JSON) — how to call the student's code</label>
+              <textarea
+                className="form-input"
+                style={{ fontFamily: 'monospace', fontSize: 12 }}
+                rows={4}
+                value={runnerText}
+                onChange={e => setRunnerText(e.target.value)}
+                placeholder={'{ "fn": "twoSum", "params": ["int[]", "int"], "returns": "int[]", "compare": "unordered" }'}
+              />
+              <div style={{ fontSize: 11.5, color: '#6b7280', marginTop: 4 }}>
+                Types: int, bool, string, int[], int[][], string[], char[][], tree, listnode, listnode[]. "compare": "unordered" accepts the answer in any order. Leave empty and students can read the problem but not run it.
+              </div>
+            </div>
 
             {/* Starter Code */}
             <div style={{ marginBottom: 6, fontWeight: 700, fontSize: 13, color: '#374151' }}>Starter Code</div>

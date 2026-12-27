@@ -29,6 +29,7 @@ export default function AdminReports() {
   const [error, setError] = useState('');
 
   const loadReport = () => {
+    setError('');
     setLoading(true);
     adminReportsApi.get()
       .then(data => setReport(data))

@@ -14,7 +14,6 @@ function catClass(c) {
   return c?.toLowerCase() || 'quantitative';
 }
 
-const CATEGORIES = ['All', 'Quantitative', 'Logical Reasoning', 'Verbal', 'Technical'];
 const DIFFICULTIES = ['All', 'Easy', 'Medium', 'Hard'];
 
 function downloadCSV(data, filename) {
@@ -34,6 +33,8 @@ function downloadCSV(data, filename) {
 export default function AptitudePage() {
   const navigate = useNavigate();
   const [tests, setTests] = useState([]);
+  // Filter options come from the tests that exist, so every option matches something.
+  const CATEGORIES = ['All', ...[...new Set(tests.map((t) => t.category).filter(Boolean))].sort()];
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');

@@ -1047,3 +1047,28 @@
     border-bottom: none;
   }
 }
+
+/* Mobile menu (links and Sign in are hidden on small screens) */
+.navbar-menu-btn {
+  display: none;
+  width: 40px; height: 40px; align-items: center; justify-content: center;
+  border: 1px solid #e2e8f0; border-radius: 8px; background: #fff; color: #0b1224; cursor: pointer;
+}
+.navbar-mobile-menu {
+  position: absolute; top: 100%; left: 0; right: 0;
+  display: flex; flex-direction: column; padding: 8px 16px 16px;
+  background: #fff; border-bottom: 1px solid #e2e8f0; box-shadow: 0 12px 24px rgba(11, 18, 36, 0.08);
+}
+.navbar-mobile-menu a {
+  padding: 12px 4px; font-size: 15px; font-weight: 500; color: #334155; border-bottom: 1px solid #f1f5f9;
+}
+.navbar-mobile-menu a.navbar-mobile-signin { border-bottom: none; color: #0062ff; font-weight: 600; }
+@media (max-width: 860px) {
+  .navbar-menu-btn { display: inline-flex; }
+}
+@media (min-width: 861px) {
+  .navbar-mobile-menu { display: none; }
+}
+
+/* Keep section tops clear of the sticky navbar when jumping to #features etc. */
+.landing-page [id] { scroll-margin-top: 76px; }

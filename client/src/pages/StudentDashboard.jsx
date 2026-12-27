@@ -10,19 +10,9 @@ import {
   ResponsiveContainer
 } from 'recharts';
 import StudentLayout from '../components/StudentLayout';
-import { studentDashboardApi, studentDrivesApi, notificationsApi } from '../services/studentService';
+import { studentDashboardApi, studentDrivesApi, notificationsApi, activityApi } from '../services/studentService';
 import { authService } from '../services/authService';
 import '../styles/dashboard.css';
-
-const weeklyData = [
-  { day: 'Mon', score: 45 },
-  { day: 'Tue', score: 62 },
-  { day: 'Wed', score: 38 },
-  { day: 'Thu', score: 75 },
-  { day: 'Fri', score: 68 },
-  { day: 'Sat', score: 90 },
-  { day: 'Sun', score: 85 },
-];
 
 function DriveStatusBadge({ status, applied }) {
   if (applied) return <span style={{ fontSize: 10, padding: '2px 8px', borderRadius: 20, background: 'rgba(16,185,129,0.15)', color: '#10b981', fontWeight: 700 }}>APPLIED</span>;
@@ -35,6 +25,12 @@ export default function StudentDashboard() {
 
   const [dashData, setDashData] = useState(null);
   const [drives, setDrives] = useState([]);
+  const [weekly, setWeekly] = useState(null);
+
+  useEffect(() => {
+    activityApi.get().then((d) => setWeekly(d.weekly || [])).catch(() => setWeekly([]));
+  }, []);
+  const weeklyTotal = (weekly || []).reduce((sum, d) => sum + d.activities, 0);
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(true);
   const [applyingId, setApplyingId] = useState(null);
@@ -134,7 +130,7 @@ export default function StudentDashboard() {
           <div className="dashboard-hero">
             <div className="hero-badge">
               <span className="hero-badge-dot"></span>
-              Placement Season 2025 is Live
+              Placement Season 2026 is Live
             </div>
             <h1 className="hero-title">
               The smartest way to<br />
@@ -247,11 +243,16 @@ export default function StudentDashboard() {
           <div className="card dashboard-card">
             <div className="card-header">
               <div className="card-title">Weekly Activity</div>
-              <div className="card-subtitle">Practice intensity over the past 7 days</div>
+              <div className="card-subtitle">Tests, code submissions and interviews in the past 7 days</div>
             </div>
             <div className="card-body">
+              {weekly !== null && weeklyTotal === 0 ? (
+                <div style={{ height: 210, display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', color: '#6b7280', fontSize: 13 }}>
+                  No practice this week yet. Take an aptitude test or a mock interview to see your activity here.
+                </div>
+              ) : (
               <ResponsiveContainer width="100%" height={210}>
-                <AreaChart data={weeklyData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                <AreaChart data={weekly || []} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                   <defs>
                     <linearGradient id="weeklyGrad" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="5%" stopColor="#0062ff" stopOpacity={0.25} />
@@ -260,11 +261,12 @@ export default function StudentDashboard() {
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" stroke="#f3f4f6" vertical={false} />
                   <XAxis dataKey="day" tick={{ fontSize: 11, fill: '#9ca3af' }} axisLine={false} tickLine={false} />
-                  <YAxis tick={{ fontSize: 11, fill: '#9ca3af' }} axisLine={false} tickLine={false} domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} />
-                  <Tooltip contentStyle={{ borderRadius: '8px', border: '1px solid #e5e7eb', fontSize: '12px', boxShadow: '0 4px 12px rgba(0,0,0,0.05)' }} />
-                  <Area type="monotone" dataKey="score" stroke="#0062ff" strokeWidth={2.5} fill="url(#weeklyGrad)" dot={{ r: 4, fill: '#0062ff', strokeWidth: 2, stroke: '#fff' }} activeDot={{ r: 6, fill: '#0062ff' }} />
+                  <YAxis tick={{ fontSize: 11, fill: '#9ca3af' }} axisLine={false} tickLine={false} allowDecimals={false} />
+                  <Tooltip formatter={(v) => [v, 'Activities']} contentStyle={{ borderRadius: '8px', border: '1px solid #e5e7eb', fontSize: '12px', boxShadow: '0 4px 12px rgba(0,0,0,0.05)' }} />
+                  <Area type="monotone" dataKey="activities" stroke="#0062ff" strokeWidth={2.5} fill="url(#weeklyGrad)" dot={{ r: 4, fill: '#0062ff', strokeWidth: 2, stroke: '#fff' }} activeDot={{ r: 6, fill: '#0062ff' }} />
                 </AreaChart>
               </ResponsiveContainer>
+              )}
             </div>
           </div>
 

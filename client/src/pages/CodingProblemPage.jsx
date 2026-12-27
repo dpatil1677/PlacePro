@@ -4,12 +4,70 @@ import { ChevronLeft, Play, Upload, CheckCircle, XCircle } from 'lucide-react';
 import StudentLayout from '../components/StudentLayout';
 import { codingApi } from '../services/studentService';
 import Editor from '@monaco-editor/react';
+import '../utils/monacoSetup';
 import '../styles/student.css';
 
-// Keep false until the server runs code in an isolated sandbox (see server/routes/studentRoutes.js)
-const CODE_EXECUTION_ENABLED = false;
-
 const LANGUAGES = ['javascript', 'python', 'java'];
+
+const mono = { fontFamily: 'monospace', whiteSpace: 'pre-wrap', wordBreak: 'break-word' };
+
+// Shows a Run or Submit result: verdict, compiler/runtime errors, and each test case.
+function ResultPanel({ result, kind }) {
+  if (result.requestError) {
+    return (
+      <div style={{ borderTop: '1px solid #e5e7eb', background: '#1e1e1e', padding: '12px 16px', fontSize: 13, color: '#fbbf24' }}>
+        {result.requestError}
+      </div>
+    );
+  }
+  const ok = result.status === 'Accepted';
+  const color = ok ? '#4ade80' : '#f87171';
+  const label = kind === 'run' && ok ? 'Sample tests passed' : result.status;
+  return (
+    <div style={{ borderTop: '1px solid #e5e7eb' }}>
+      <div style={{ padding: '12px 16px', background: '#1e1e1e', borderLeft: `4px solid ${color}`, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        {ok ? <CheckCircle size={16} color={color} /> : <XCircle size={16} color={color} />}
+        <span style={{ fontSize: 14, fontWeight: 700, color }}>{label}</span>
+        {result.total > 0 && (
+          <span style={{ fontSize: 12, color: '#9ca3af' }}>
+            · {result.passed}/{result.total} {kind === 'run' ? 'sample tests' : 'tests'}
+          </span>
+        )}
+        {result.runtime && <span style={{ fontSize: 12, color: '#9ca3af' }}>· {result.runtime}</span>}
+        {result.memory && <span style={{ fontSize: 12, color: '#9ca3af' }}>· {result.memory}</span>}
+      </div>
+      {(result.compileOutput || result.errorText) && (
+        <div style={{ background: '#1e1e1e', padding: '8px 16px', fontSize: 12, color: '#f87171', ...mono }}>
+          {result.compileOutput || result.errorText}
+        </div>
+      )}
+      {result.testResults?.length > 0 && (
+        <div style={{ background: '#1e1e1e', padding: '8px 16px' }}>
+          {result.testResults.map((r, i) => (
+            <div key={i} style={{ marginBottom: 6, padding: '6px 10px', background: r.passed ? 'rgba(74,222,128,0.05)' : 'rgba(248,113,113,0.05)', borderRadius: 6, border: `1px solid ${r.passed ? 'rgba(74,222,128,0.2)' : 'rgba(248,113,113,0.2)'}` }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: r.passed ? '#4ade80' : '#f87171' }}>
+                Test {i + 1}{r.hidden ? ' (hidden)' : ''}: {r.passed ? 'Passed ✓' : 'Failed ✗'}
+              </div>
+              {!r.hidden && (
+                <div style={{ fontSize: 11, color: '#9ca3af', ...mono }}>
+                  <div>Input: {r.input}</div>
+                  <div>Expected: <span style={{ color: '#4ade80' }}>{r.expected}</span></div>
+                  {!r.passed && <div>Got: <span style={{ color: '#f87171' }}>{r.error || r.actual}</span></div>}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+      {result.stdout && (
+        <div style={{ background: '#1e1e1e', padding: '8px 16px', fontSize: 11, color: '#d1d5db', ...mono }}>
+          <div style={{ color: '#9ca3af', marginBottom: 2 }}>Your printed output:</div>
+          {result.stdout}
+        </div>
+      )}
+    </div>
+  );
+}
 
 function diffClass(d) {
   return d === 'Easy' ? 'easy' : d === 'Medium' ? 'medium' : 'hard';
@@ -23,8 +81,7 @@ export default function CodingProblemPage() {
   const [tab, setTab] = useState('description');
   const [lang, setLang] = useState('javascript');
   const [code, setCode] = useState('');
-  const [output, setOutput] = useState(null);
-  const [submissionResult, setSubmissionResult] = useState(null);
+  const [result, setResult] = useState(null); // { kind: 'run' | 'submit', ...response }
   const [running, setRunning] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
@@ -42,31 +99,26 @@ export default function CodingProblemPage() {
     if (problem) setCode(problem.starterCode?.[lang] || '');
   }, [lang, problem]);
 
-  const handleRun = async () => {
-    setRunning(true);
-    setOutput(null);
-    try {
-      const r = await codingApi.runCode(id, code, lang);
-      setOutput({ type: 'success', text: r.output, runtime: r.runtime, memory: r.memory });
-    } catch {
-      setOutput({ type: 'error', text: 'Error running code.' });
-    } finally {
-      setRunning(false);
-    }
-  };
+  const canRun = !!problem?.canRun;
 
-  const handleSubmit = async () => {
-    setSubmitting(true);
-    setSubmissionResult(null);
+  const execute = async (kind) => {
+    const setBusy = kind === 'run' ? setRunning : setSubmitting;
+    setBusy(true);
+    setResult(null);
     try {
-      const r = await codingApi.submitCode(id, code, lang);
-      setSubmissionResult(r);
-    } catch {
-      setSubmissionResult({ status: 'Error', runtime: null });
+      const r = kind === 'run'
+        ? await codingApi.runCode(id, code, lang)
+        : await codingApi.submitCode(id, code, lang);
+      setResult({ kind, ...r });
+      if (kind === 'submit' && r.status === 'Accepted') setProblem((p) => ({ ...p, solved: true }));
+    } catch (e) {
+      setResult({ kind, requestError: e.message || 'Could not run your code. Please try again.' });
     } finally {
-      setSubmitting(false);
+      setBusy(false);
     }
   };
+  const handleRun = () => execute('run');
+  const handleSubmit = () => execute('submit');
 
   if (loading) return <StudentLayout><div className="sp-loading">Loading problem...</div></StudentLayout>;
   if (!problem) return <StudentLayout><div className="sp-empty"><div className="sp-empty-title">Problem not found.</div></div></StudentLayout>;
@@ -112,11 +164,12 @@ export default function CodingProblemPage() {
             {tab === 'description' && (
               <div className="problem-description">
                 {problem.description?.split('\n').map((line, i) => (
-                  <p key={i}
-                    dangerouslySetInnerHTML={{
-                      __html: line.replace(/`([^`]+)`/g, '<code>$1</code>')
-                    }}
-                  />
+                  // Rendered as text: `backticks` become <code>, nothing else is treated as HTML.
+                  <p key={i}>
+                    {line.split(/(`[^`]+`)/g).map((part, j) =>
+                      /^`[^`]+`$/.test(part) ? <code key={j}>{part.slice(1, -1)}</code> : part
+                    )}
+                  </p>
                 ))}
               </div>
             )}
@@ -185,78 +238,11 @@ export default function CodingProblemPage() {
               />
             </div>
 
-            {/* Output */}
-            {output && (
-              <div style={{ borderTop: '1px solid #e5e7eb' }}>
-                <div style={{ padding: '10px 16px', background: '#1e1e1e', borderBottom: '1px solid #333' }}>
-                  <span style={{ fontSize: 12, fontWeight: 700, color: output.type === 'success' ? '#4ade80' : '#f87171' }}>
-                    {output.type === 'success' ? '✅ Tests Passed' : '❌ Tests Failed'}
-                  </span>
-                  {output.runtime && <span style={{ fontSize: 11, color: '#9ca3af', marginLeft: 12 }}>Runtime: {output.runtime}</span>}
-                </div>
-                {output.testResults?.length > 0 ? (
-                  <div style={{ background: '#1e1e1e', padding: '8px 16px' }}>
-                    {output.testResults.map((r, i) => (
-                      <div key={i} style={{ marginBottom: 8, padding: '8px 10px', background: r.passed ? 'rgba(74,222,128,0.05)' : 'rgba(248,113,113,0.05)', borderRadius: 6, border: `1px solid ${r.passed ? 'rgba(74,222,128,0.2)' : 'rgba(248,113,113,0.2)'}` }}>
-                        <div style={{ fontSize: 12, fontWeight: 700, color: r.passed ? '#4ade80' : '#f87171', marginBottom: 4 }}>
-                          Test {i + 1}: {r.passed ? 'Passed ✓' : 'Failed ✗'}
-                        </div>
-                        <div style={{ fontSize: 11, color: '#9ca3af', fontFamily: 'monospace' }}>
-                          <div>Input: {r.input}</div>
-                          <div>Expected: <span style={{ color: '#4ade80' }}>{r.expected}</span></div>
-                          {!r.passed && <div>Got: <span style={{ color: '#f87171' }}>{r.actual}</span></div>}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div style={{ background: '#1e1e1e', padding: '12px 16px', fontFamily: 'monospace', fontSize: 13, color: output.type === 'success' ? '#4ade80' : '#f87171', whiteSpace: 'pre-wrap' }}>
-                    {output.text}
-                  </div>
-                )}
-              </div>
-            )}
+            {result && <ResultPanel result={result} kind={result.kind} />}
 
-            {/* Submission result */}
-            {submissionResult && (
-              <div style={{ borderTop: '1px solid #e5e7eb' }}>
-                <div style={{
-                  padding: '12px 16px', background: '#1e1e1e',
-                  borderLeft: `4px solid ${submissionResult.status === 'Accepted' ? '#4ade80' : '#f87171'}`,
-                  display: 'flex', alignItems: 'center', gap: 8,
-                }}>
-                  {submissionResult.status === 'Accepted'
-                    ? <CheckCircle size={16} color="#4ade80" />
-                    : <XCircle size={16} color="#f87171" />}
-                  <span style={{ fontSize: 14, fontWeight: 700, color: submissionResult.status === 'Accepted' ? '#4ade80' : '#f87171' }}>
-                    {submissionResult.status}
-                  </span>
-                  {submissionResult.runtime && <span style={{ fontSize: 12, color: '#9ca3af', marginLeft: 4 }}>· {submissionResult.runtime}</span>}
-                  {submissionResult.memory && <span style={{ fontSize: 12, color: '#9ca3af' }}>· {submissionResult.memory}</span>}
-                  {submissionResult.total > 0 && (
-                    <span style={{ fontSize: 12, color: '#9ca3af', marginLeft: 4 }}>
-                      · {submissionResult.passed}/{submissionResult.total} test cases
-                    </span>
-                  )}
-                </div>
-                {submissionResult.testResults?.length > 0 && (
-                  <div style={{ background: '#1e1e1e', padding: '8px 16px' }}>
-                    {submissionResult.testResults.map((r, i) => (
-                      <div key={i} style={{ marginBottom: 6, padding: '6px 10px', background: r.passed ? 'rgba(74,222,128,0.05)' : 'rgba(248,113,113,0.05)', borderRadius: 6 }}>
-                        <div style={{ fontSize: 11, fontWeight: 700, color: r.passed ? '#4ade80' : '#f87171' }}>
-                          Test {i + 1}: {r.passed ? 'Passed ✓' : 'Failed ✗'}
-                          {!r.passed && <span style={{ color: '#9ca3af', marginLeft: 8, fontFamily: 'monospace' }}>Expected: {r.expected} | Got: {r.actual}</span>}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {!CODE_EXECUTION_ENABLED && (
+            {!canRun && (
               <div role="status" style={{ padding: '10px 16px', fontSize: 13, color: '#92400e', background: '#fffbeb', borderTop: '1px solid #fde68a' }}>
-                Running and submitting code is temporarily unavailable. You can still read the problems.
+                Running and submitting code is not available for this problem right now. You can still read it.
               </div>
             )}
 
@@ -266,7 +252,7 @@ export default function CodingProblemPage() {
                 className="btn-outline"
                 style={{ flex: 1 }}
                 onClick={handleRun}
-                disabled={!CODE_EXECUTION_ENABLED || running}
+                disabled={!canRun || running || submitting}
               >
                 <Play size={14} /> {running ? 'Running...' : 'Run Code'}
               </button>
@@ -274,7 +260,7 @@ export default function CodingProblemPage() {
                 className="btn-primary"
                 style={{ flex: 1 }}
                 onClick={handleSubmit}
-                disabled={!CODE_EXECUTION_ENABLED || submitting}
+                disabled={!canRun || running || submitting}
               >
                 <Upload size={14} /> {submitting ? 'Submitting...' : 'Submit'}
               </button>

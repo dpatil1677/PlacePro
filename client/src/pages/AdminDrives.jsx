@@ -6,6 +6,7 @@ import {
 import AdminLayout from '../components/AdminLayout';
 import { adminDrivesApi, adminCompaniesApi } from '../services/adminService';
 import '../styles/admin.css';
+import { BRANCHES } from '../utils/branches';
 
 function DriveStatusBadge({ status }) {
   const cls =
@@ -35,7 +36,11 @@ function ConfirmDialog({ title, desc, onConfirm, onCancel }) {
 const EMPTY_FORM = {
   company: '', companyId: '', title: '', date: '', deadline: '', eligibility: '',
   package: '', status: 'Upcoming', location: '', description: '',
+  eligibleBranches: [], eligibleYears: [],
 };
+
+const THIS_YEAR = new Date().getFullYear();
+const BATCH_YEARS = [THIS_YEAR - 1, THIS_YEAR, THIS_YEAR + 1, THIS_YEAR + 2, THIS_YEAR + 3].map(String);
 
 function DriveModal({ drive, onClose, onSaved }) {
   const isEdit = !!drive;
@@ -50,7 +55,13 @@ function DriveModal({ drive, onClose, onSaved }) {
     status: drive?.status || 'Upcoming',
     location: drive?.location || '',
     description: drive?.description || '',
+    eligibleBranches: drive?.eligibleBranches || [],
+    eligibleYears: drive?.eligibleYears || [],
   });
+  const toggleIn = (field, value) => setForm((f) => ({
+    ...f,
+    [field]: f[field].includes(value) ? f[field].filter((v) => v !== value) : [...f[field], value],
+  }));
   const [companies, setCompanies] = useState([]);
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState('');
@@ -170,7 +181,29 @@ function DriveModal({ drive, onClose, onSaved }) {
             </div>
             <div className="form-row">
               <label className="form-label">Eligibility</label>
-              <input className="form-input" name="eligibility" value={form.eligibility} onChange={handleChange} placeholder="e.g. CSE/IT - 7.5 CGPA+, 2025 batch" />
+              <input className="form-input" name="eligibility" value={form.eligibility} onChange={handleChange} placeholder="e.g. 7.5 CGPA+, no active backlogs" />
+            </div>
+            <div className="form-row">
+              <label className="form-label">Eligible branches <span style={{ fontWeight: 400, color: '#9ca3af' }}>(none ticked = all branches; checked on apply)</span></label>
+              <div className="eligibility-chips">
+                {BRANCHES.map((b) => (
+                  <label key={b} className={`eligibility-chip ${form.eligibleBranches.includes(b) ? 'on' : ''}`}>
+                    <input type="checkbox" checked={form.eligibleBranches.includes(b)} onChange={() => toggleIn('eligibleBranches', b)} />
+                    {b}
+                  </label>
+                ))}
+              </div>
+            </div>
+            <div className="form-row">
+              <label className="form-label">Eligible batches <span style={{ fontWeight: 400, color: '#9ca3af' }}>(none ticked = all years; checked on apply)</span></label>
+              <div className="eligibility-chips">
+                {[...new Set([...BATCH_YEARS, ...form.eligibleYears])].sort().map((y) => (
+                  <label key={y} className={`eligibility-chip ${form.eligibleYears.includes(y) ? 'on' : ''}`}>
+                    <input type="checkbox" checked={form.eligibleYears.includes(y)} onChange={() => toggleIn('eligibleYears', y)} />
+                    {y}
+                  </label>
+                ))}
+              </div>
             </div>
             <div className="form-row">
               <label className="form-label">Description</label>

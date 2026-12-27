@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { asyncRouter } from '../utils/asyncRouter.js';
 import { protect } from '../middleware/authMiddleware.js';
 import {
   getDashboardStats,
@@ -21,7 +21,7 @@ import {
   getStudentPerformance,
 } from '../controllers/adminController.js';
 
-const router = Router();
+const router = asyncRouter();
 
 // All admin routes require authentication
 router.use(protect);

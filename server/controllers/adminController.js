@@ -1,4 +1,11 @@
+import bcrypt from 'bcryptjs';
+import { runnerProblem } from '../utils/codeHarness.js';
+import jwt from 'jsonwebtoken';
 import prisma from '../db.js';
+import { JWT_SECRET } from '../utils/config.js';
+import { passwordProblem } from '../utils/passwordPolicy.js';
+import { isDeadlinePassed } from '../utils/deadline.js';
+import { normalizeBranch, BRANCHES } from '../utils/branches.js';
 
 /* ─── Helpers ─────────────────────────────────────────────── */
 
@@ -74,7 +81,25 @@ export const getDashboardStats = async (req, res) => {
       { range: '81-100', count: allProgress.filter(p => p.readinessScore > 80).length },
     ];
 
+    // Students placed per month over the last 6 months, from Student.placedAt (YYYY-MM-DD).
+    const placedRows = await prisma.student.findMany({
+      where: { placed: true, placedAt: { not: null } },
+      select: { placedAt: true },
+    });
+    const nowIst = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
+    const placementTrend = Array.from({ length: 6 }, (_, i) => {
+      const d = new Date(Date.UTC(nowIst.getUTCFullYear(), nowIst.getUTCMonth() - (5 - i), 1));
+      const key = d.toISOString().slice(0, 7);
+      return {
+        month: d.toLocaleDateString('en-IN', { month: 'short', year: '2-digit', timeZone: 'UTC' }),
+        placed: placedRows.filter((r) => String(r.placedAt).startsWith(key)).length,
+      };
+    });
+    const placedWithoutDate = await prisma.student.count({ where: { placed: true, placedAt: null } });
+
     res.json({
+      placementTrend,
+      placedWithoutDate,
       totalStudents,
       placedStudents,
       activeStudents,
@@ -106,13 +131,13 @@ export const listStudents = async (req, res) => {
     const where = {};
     if (search) {
       where.OR = [
-        { name: { contains: search } },
-        { email: { contains: search } },
-        { branch: { contains: search } },
+        { name: { contains: search, mode: 'insensitive' } },
+        { email: { contains: search, mode: 'insensitive' } },
+        { branch: { contains: search, mode: 'insensitive' } },
       ];
     }
     if (status) where.status = status;
-    if (branch) where.branch = { contains: branch };
+    if (branch) where.branch = { contains: branch, mode: 'insensitive' };
 
     const students = await prisma.student.findMany({
       where,
@@ -192,15 +217,20 @@ export const addStudent = async (req, res) => {
     return res.status(400).json({ message: 'Name, email, branch and graduation year are required.' });
   }
   try {
-    const existing = await prisma.student.findUnique({ where: { email } });
+    const cleanEmail = String(email).trim().toLowerCase();
+    const existing = await prisma.student.findFirst({ where: { email: { equals: cleanEmail, mode: 'insensitive' } } });
     if (existing) return res.status(409).json({ message: 'A student with this email already exists.' });
+
+    // If this student already registered, link the directory row to their account.
+    const account = await prisma.user.findUnique({ where: { email: cleanEmail }, select: { id: true, role: true } });
 
     const student = await prisma.student.create({
       data: {
         name,
-        email,
-        branch,
-        gradYear,
+        email: cleanEmail,
+        branch: normalizeBranch(branch),
+        gradYear: String(gradYear).trim(),
+        ...(account?.role === 'student' && { userId: account.id }),
         status: status || 'Active',
         readiness: 0,
         avatar: name[0]?.toUpperCase() || 'S',
@@ -220,6 +250,8 @@ export const editStudent = async (req, res) => {
     const allowed = ['name', 'email', 'branch', 'gradYear', 'status', 'readiness', 'placed', 'package', 'placedAt'];
     const data = {};
     allowed.forEach(k => { if (req.body[k] !== undefined) data[k] = req.body[k]; });
+    if (data.branch !== undefined) data.branch = normalizeBranch(data.branch);
+    if (typeof data.email === 'string') data.email = data.email.trim().toLowerCase();
 
     const updated = await prisma.student.update({ where: { id: req.params.id }, data });
     await logActivity(req.user.id, 'UPDATE', 'Student', req.params.id, `Updated ${updated.name}`);
@@ -233,7 +265,16 @@ export const editStudent = async (req, res) => {
 export const removeStudent = async (req, res) => {
   try {
     const s = await prisma.student.findUnique({ where: { id: req.params.id } });
-    await prisma.student.delete({ where: { id: req.params.id } });
+    if (!s) return res.status(404).json({ message: 'Student not found.' });
+    const linkedUser = s.userId
+      ? await prisma.user.findUnique({ where: { id: s.userId }, select: { role: true } })
+      : null;
+    if (linkedUser?.role === 'student') {
+      // Deleting the login account cascades to the Student row and all the student's data.
+      await prisma.user.delete({ where: { id: s.userId } });
+    } else {
+      await prisma.student.delete({ where: { id: req.params.id } });
+    }
     await logActivity(req.user.id, 'DELETE', 'Student', req.params.id, `Removed ${s?.name}`);
     res.json({ message: 'Student removed.' });
   } catch (e) {
@@ -255,11 +296,8 @@ export const listDrives = async (req, res) => {
       },
     });
     for (const d of activeWithDeadline) {
-      if (d.deadline && d.deadline.trim()) {
-        const dl = new Date(d.deadline);
-        if (!isNaN(dl.getTime()) && dl < now) {
-          await prisma.drive.update({ where: { id: d.id }, data: { status: 'Closed' } });
-        }
+      if (isDeadlinePassed(d.deadline, now)) {
+        await prisma.drive.update({ where: { id: d.id }, data: { status: 'Closed' } });
       }
     }
 
@@ -324,6 +362,21 @@ export const getDrive = async (req, res) => {
   }
 };
 
+// Keep only valid branch codes and 4-digit years; [] means open to all.
+function cleanEligibility(body) {
+  const out = {};
+  if (body.eligibleBranches !== undefined) {
+    const list = Array.isArray(body.eligibleBranches) ? body.eligibleBranches : [];
+    // Exact codes only: an unknown value is dropped, not turned into 'Other'.
+    out.eligibleBranches = [...new Set(list.map((b) => String(b).trim()).filter((b) => BRANCHES.includes(b)))];
+  }
+  if (body.eligibleYears !== undefined) {
+    const list = Array.isArray(body.eligibleYears) ? body.eligibleYears : [];
+    out.eligibleYears = [...new Set(list.map((y) => String(y).trim()).filter((y) => /^\d{4}$/.test(y)))].sort();
+  }
+  return out;
+}
+
 export const addDrive = async (req, res) => {
   const { company, companyId, title, date, deadline, eligibility, package: pkg, status, location, description, rounds } = req.body;
   if ((!company && !companyId) || !title || !date) {
@@ -368,6 +421,7 @@ export const addDrive = async (req, res) => {
         date,
         deadline: deadline || null,
         eligibility: eligibility || null,
+        ...cleanEligibility(req.body),
         package: pkg || null,
         status: status || 'Upcoming',
         location: location || null,
@@ -390,8 +444,8 @@ export const addDrive = async (req, res) => {
 
 export const editDrive = async (req, res) => {
   try {
-    const { rounds, company, companyId, ...rest } = req.body;
-    const data = { ...rest };
+    const { rounds, company, companyId, eligibleBranches, eligibleYears, ...rest } = req.body;
+    const data = { ...rest, ...cleanEligibility({ eligibleBranches, eligibleYears }) };
     if (rounds !== undefined) data.rounds = JSON.stringify(rounds);
 
     if (company !== undefined || companyId !== undefined) {
@@ -464,8 +518,8 @@ export const listApplications = async (req, res) => {
     if (status) where.status = status;
     if (search) {
       where.user = { OR: [
-        { name: { contains: search } },
-        { email: { contains: search } },
+        { name: { contains: search, mode: 'insensitive' } },
+        { email: { contains: search, mode: 'insensitive' } },
       ]};
     }
 
@@ -484,9 +538,28 @@ export const listApplications = async (req, res) => {
   }
 };
 
+// "Placed" follows the applications: a student is placed while at least one of
+// their applications is Selected, whatever order statuses change in.
+async function syncPlacedStatus(userIds) {
+  for (const userId of new Set(userIds.filter(Boolean))) {
+    const selected = await prisma.application.count({ where: { userId, status: 'Selected' } });
+    const student = await prisma.student.findUnique({ where: { userId }, select: { placed: true } });
+    if (!student) continue;
+    if (selected > 0 && !student.placed) {
+      await prisma.student.update({
+        where: { userId },
+        data: { placed: true, placedAt: new Date().toISOString().split('T')[0] },
+      });
+    } else if (selected === 0 && student.placed) {
+      await prisma.student.update({ where: { userId }, data: { placed: false, placedAt: null } });
+    }
+  }
+}
+
 export const updateApplication = async (req, res) => {
   const { status, round, notes } = req.body;
   try {
+    const before = await prisma.application.findUnique({ where: { id: req.params.id }, select: { status: true } });
     const app = await prisma.application.update({
       where: { id: req.params.id },
       data: {
@@ -500,24 +573,9 @@ export const updateApplication = async (req, res) => {
       },
     });
 
-    // If selected, mark student as placed
-    if (status === 'Selected' && app.user) {
-      await prisma.student.updateMany({
-        where: { userId: app.userId },
-        data: { placed: true, placedAt: new Date().toISOString().split('T')[0] },
-      });
-    }
-    if (status === 'Rejected' && app.user) {
-      // Only remove placed status if no other selected applications
-      const otherSelected = await prisma.application.count({
-        where: { userId: app.userId, status: 'Selected', id: { not: app.id } },
-      });
-      if (otherSelected === 0) {
-        await prisma.student.updateMany({
-          where: { userId: app.userId },
-          data: { placed: false },
-        });
-      }
+    // Only a move into or out of Selected changes placement (keeps manual placements).
+    if (status && (status === 'Selected' || before?.status === 'Selected')) {
+      await syncPlacedStatus([app.userId]);
     }
 
     await logActivity(req.user.id, 'UPDATE', 'Application', app.id, `${status} - ${app.user?.name} for ${app.drive?.company}`);
@@ -534,19 +592,13 @@ export const bulkUpdateApplications = async (req, res) => {
     return res.status(400).json({ message: 'IDs and status are required.' });
   }
   try {
+    const before = await prisma.application.findMany({ where: { id: { in: ids } }, select: { userId: true, status: true } });
     await prisma.application.updateMany({
       where: { id: { in: ids } },
       data: { status },
     });
-    if (status === 'Selected') {
-      const apps = await prisma.application.findMany({ where: { id: { in: ids } }, select: { userId: true } });
-      for (const app of apps) {
-        await prisma.student.updateMany({
-          where: { userId: app.userId },
-          data: { placed: true, placedAt: new Date().toISOString().split('T')[0] },
-        });
-      }
-    }
+    // Only moves into or out of Selected change placement (keeps manual placements).
+    await syncPlacedStatus(before.filter((a) => status === 'Selected' || a.status === 'Selected').map((a) => a.userId));
     await logActivity(req.user.id, 'BULK_UPDATE', 'Application', null, `Bulk ${status} for ${ids.length} applications`);
     res.json({ message: `${ids.length} applications updated to ${status}.` });
   } catch (e) {
@@ -563,9 +615,9 @@ export const listCompanies = async (req, res) => {
     const companies = await prisma.company.findMany({
       where: search ? {
         OR: [
-          { name: { contains: search } },
-          { role: { contains: search } },
-          { location: { contains: search } },
+          { name: { contains: search, mode: 'insensitive' } },
+          { role: { contains: search, mode: 'insensitive' } },
+          { location: { contains: search, mode: 'insensitive' } },
         ],
       } : undefined,
       orderBy: { createdAt: 'desc' },
@@ -664,7 +716,7 @@ export const listQuestions = async (req, res) => {
   const { search, category, type, difficulty } = req.query;
   try {
     const where = {};
-    if (search) where.OR = [{ question: { contains: search } }, { category: { contains: search } }];
+    if (search) where.OR = [{ question: { contains: search, mode: 'insensitive' } }, { category: { contains: search, mode: 'insensitive' } }];
     if (category) where.category = category;
     if (type) where.type = type;
     if (difficulty) where.difficulty = difficulty;
@@ -759,12 +811,21 @@ export const createNotification = async (req, res) => {
   if (!title || !message) {
     return res.status(400).json({ message: 'Title and message are required.' });
   }
+  // Targets: 'all', 'branch:<CODE>' or 'year:<YYYY>'.
+  const cleanTarget = String(target || 'all').trim();
+  const validTarget =
+    cleanTarget === 'all' ||
+    (cleanTarget.startsWith('branch:') && BRANCHES.includes(cleanTarget.slice(7))) ||
+    /^year:\d{4}$/.test(cleanTarget);
+  if (!validTarget) {
+    return res.status(400).json({ message: 'Invalid target audience.' });
+  }
   try {
     const notif = await prisma.notification.create({
       data: {
         title, message,
         type: type || 'general',
-        target: target || 'all',
+        target: cleanTarget,
       },
     });
     await logActivity(req.user.id, 'CREATE', 'Notification', notif.id, `Published: ${title}`);
@@ -901,20 +962,31 @@ export const getAdminProfile = async (req, res) => {
 
 export const updateAdminPassword = async (req, res) => {
   const { currentPassword, newPassword } = req.body;
-  if (!currentPassword || !newPassword) {
+  if (typeof currentPassword !== 'string' || !currentPassword || typeof newPassword !== 'string') {
     return res.status(400).json({ message: 'Current and new passwords are required.' });
   }
-  if (newPassword.length < 6) {
-    return res.status(400).json({ message: 'New password must be at least 6 characters.' });
+  const pwProblem = passwordProblem(newPassword);
+  if (pwProblem) {
+    return res.status(400).json({ message: pwProblem });
   }
   try {
     const user = await prisma.user.findUnique({ where: { id: req.user.id } });
-    if (!user || user.password !== currentPassword) {
+    const ok = user && (await bcrypt.compare(currentPassword, user.password));
+    if (!ok) {
       return res.status(401).json({ message: 'Current password is incorrect.' });
     }
-    await prisma.user.update({ where: { id: req.user.id }, data: { password: newPassword } });
+    const updated = await prisma.user.update({
+      where: { id: req.user.id },
+      data: { password: await bcrypt.hash(newPassword, 12), tokenVersion: { increment: 1 } },
+    });
     await logActivity(req.user.id, 'UPDATE', 'AdminPassword', req.user.id, 'Password changed');
-    res.json({ message: 'Password updated successfully.' });
+    // Other sessions are now signed out; give this one a fresh token.
+    const token = jwt.sign(
+      { id: updated.id, email: updated.email, role: updated.role, name: updated.name, tv: updated.tokenVersion },
+      JWT_SECRET,
+      { expiresIn: '7d' }
+    );
+    res.json({ message: 'Password updated successfully.', token });
   } catch (e) {
     res.status(500).json({ message: 'Failed to update password.' });
   }
@@ -922,13 +994,44 @@ export const updateAdminPassword = async (req, res) => {
 
 /* ─────────────── APTITUDE TEST MANAGEMENT ─────────────── */
 
+const parseJson = (value, fallback) => {
+  try { return value ? JSON.parse(value) : fallback; } catch { return fallback; }
+};
+
+// The database stores these fields as JSON text; the admin UI expects real arrays/objects.
+const toClientTest = (t) => ({ ...t, questionsData: parseJson(t.questionsData, []) });
+const toClientProblem = (p) => ({
+  ...p,
+  examples: parseJson(p.examples, []),
+  constraints: parseJson(p.constraints, []),
+  starterCode: parseJson(p.starterCode, {}),
+  testCases: parseJson(p.testCases, []),
+  runner: parseJson(p.runner, null),
+  companies: parseJson(p.companies, []),
+});
+
+// Checks runner settings and test cases so a saved problem can actually be graded.
+// Returns { error } or { runner, testCases } ready to store.
+function checkGrading(runner, testCases) {
+  const cases = (Array.isArray(testCases) ? testCases : [])
+    .map((tc) => ({ input: String(tc?.input ?? '').trim(), expectedOutput: String(tc?.expectedOutput ?? '').trim() }))
+    .filter((tc) => tc.input || tc.expectedOutput);
+  for (const [i, tc] of cases.entries()) {
+    let args;
+    try { args = JSON.parse(tc.input); } catch { return { error: `Test case ${i + 1}: input must be a JSON array of arguments, e.g. [[2,7,11,15], 9].` }; }
+    if (!Array.isArray(args)) return { error: `Test case ${i + 1}: input must be a JSON array of arguments, e.g. [[2,7,11,15], 9].` };
+    try { JSON.parse(tc.expectedOutput); } catch { return { error: `Test case ${i + 1}: expected output must be JSON, e.g. [0,1], 3, true or "abc".` }; }
+  }
+  if (runner == null || runner === '') return { runner: null, testCases: cases };
+  const problem = runnerProblem(runner);
+  if (problem) return { error: `Runner settings: ${problem}` };
+  return { runner, testCases: cases };
+}
+
 export const listAptitudeTests = async (req, res) => {
   try {
     const tests = await prisma.aptitudeTest.findMany({ orderBy: { createdAt: 'desc' } });
-    res.json({ tests: tests.map(t => ({
-      ...t,
-      questionsData: (() => { try { return JSON.parse(t.questionsData || '[]'); } catch { return []; } })(),
-    })) });
+    res.json({ tests: tests.map(toClientTest) });
   } catch (e) {
     res.status(500).json({ message: 'Failed to load tests.', tests: [] });
   }
@@ -951,7 +1054,7 @@ export const createAptitudeTest = async (req, res) => {
       },
     });
     await logActivity(req.user.id, 'CREATE', 'AptitudeTest', test.id, `Created test: ${title}`);
-    res.status(201).json({ test });
+    res.status(201).json({ test: toClientTest(test) });
   } catch (e) {
     console.error('createAptitudeTest error:', e);
     res.status(500).json({ message: 'Failed to create test.' });
@@ -975,7 +1078,7 @@ export const updateAptitudeTest = async (req, res) => {
       },
     });
     await logActivity(req.user.id, 'UPDATE', 'AptitudeTest', req.params.id, `Updated: ${updated.title}`);
-    res.json({ test: updated });
+    res.json({ test: toClientTest(updated) });
   } catch (e) {
     res.status(404).json({ message: 'Test not found.' });
   }
@@ -1023,12 +1126,7 @@ export const listCodingProblems = async (req, res) => {
     const subMap = Object.fromEntries(submissionCounts.map(s => [s.problemId, s._count.id]));
 
     res.json({ problems: problems.map(p => ({
-      ...p,
-      examples: (() => { try { return JSON.parse(p.examples || '[]'); } catch { return []; } })(),
-      constraints: (() => { try { return JSON.parse(p.constraints || '[]'); } catch { return []; } })(),
-      starterCode: (() => { try { return JSON.parse(p.starterCode || '{}'); } catch { return {}; } })(),
-      testCases: (() => { try { return JSON.parse(p.testCases || '[]'); } catch { return []; } })(),
-      companies: (() => { try { return JSON.parse(p.companies || '[]'); } catch { return []; } })(),
+      ...toClientProblem(p),
       solvedCount: solvedMap[p.id] || 0,
       submissionCount: subMap[p.id] || 0,
     })) });
@@ -1039,10 +1137,12 @@ export const listCodingProblems = async (req, res) => {
 };
 
 export const createCodingProblem = async (req, res) => {
-  const { title, difficulty, category, description, examples, constraints, starterCode, testCases, companies, acceptance } = req.body;
+  const { title, difficulty, category, description, examples, constraints, starterCode, testCases, runner, companies, acceptance } = req.body;
   if (!title || !difficulty || !category || !description) {
     return res.status(400).json({ message: 'Title, difficulty, category, and description are required.' });
   }
+  const grading = checkGrading(runner, testCases);
+  if (grading.error) return res.status(400).json({ message: grading.error });
   try {
     const problem = await prisma.codingProblem.create({
       data: {
@@ -1050,13 +1150,14 @@ export const createCodingProblem = async (req, res) => {
         examples: JSON.stringify(examples || []),
         constraints: JSON.stringify(constraints || []),
         starterCode: JSON.stringify(starterCode || {}),
-        testCases: JSON.stringify(testCases || []),
+        testCases: JSON.stringify(grading.testCases),
+        runner: grading.runner ? JSON.stringify(grading.runner) : null,
         companies: JSON.stringify(companies || []),
         acceptance: acceptance || null,
       },
     });
     await logActivity(req.user.id, 'CREATE', 'CodingProblem', problem.id, `Created: ${title}`);
-    res.status(201).json({ problem });
+    res.status(201).json({ problem: toClientProblem(problem) });
   } catch (e) {
     console.error('createCodingProblem error:', e);
     res.status(500).json({ message: 'Failed to create problem.' });
@@ -1064,7 +1165,17 @@ export const createCodingProblem = async (req, res) => {
 };
 
 export const updateCodingProblem = async (req, res) => {
-  const { title, difficulty, category, description, examples, constraints, starterCode, testCases, companies, acceptance } = req.body;
+  const { title, difficulty, category, description, examples, constraints, starterCode, testCases, runner, companies, acceptance } = req.body;
+  let grading = null;
+  if (testCases !== undefined || runner !== undefined) {
+    const current = await prisma.codingProblem.findUnique({ where: { id: req.params.id } });
+    if (!current) return res.status(404).json({ message: 'Problem not found.' });
+    grading = checkGrading(
+      runner !== undefined ? runner : parseJson(current.runner, null),
+      testCases !== undefined ? testCases : parseJson(current.testCases, [])
+    );
+    if (grading.error) return res.status(400).json({ message: grading.error });
+  }
   try {
     const updated = await prisma.codingProblem.update({
       where: { id: req.params.id },
@@ -1076,13 +1187,13 @@ export const updateCodingProblem = async (req, res) => {
         ...(examples !== undefined && { examples: JSON.stringify(examples) }),
         ...(constraints !== undefined && { constraints: JSON.stringify(constraints) }),
         ...(starterCode !== undefined && { starterCode: JSON.stringify(starterCode) }),
-        ...(testCases !== undefined && { testCases: JSON.stringify(testCases) }),
+        ...(grading && { testCases: JSON.stringify(grading.testCases), runner: grading.runner ? JSON.stringify(grading.runner) : null }),
         ...(companies !== undefined && { companies: JSON.stringify(companies) }),
         ...(acceptance !== undefined && { acceptance }),
       },
     });
     await logActivity(req.user.id, 'UPDATE', 'CodingProblem', req.params.id, `Updated: ${updated.title}`);
-    res.json({ problem: updated });
+    res.json({ problem: toClientProblem(updated) });
   } catch (e) {
     res.status(404).json({ message: 'Problem not found.' });
   }

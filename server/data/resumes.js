@@ -68,19 +68,19 @@ const resumes = {
   },
   '1791262201154': {
     personal: {
-      fullName: 'Dhruv Patil',
-      email: 'dhruvpatil1677@gmail.com',
-      phone: '+91 9328027022',
+      fullName: 'Aarav Sharma',
+      email: 'aarav.sharma@example.com',
+      phone: '+91 90000 00000',
       location: '',
-      linkedin: 'linkedin.com/in/dhruv-patil-6154803b1',
-      github: 'github.com/dpatil1677',
+      linkedin: 'linkedin.com/in/aarav-sharma-example',
+      github: 'github.com/aarav-sharma-example',
     },
     summary: 'Computer Engineering student (9.22/10 CGPA) and aspiring Full-Stack Web Developer with hands-on experience building web applications using React, Node.js, Express, Laravel, PHP, and MySQL. Skilled in designing RESTful APIs, relational database schemas, JWT authentication, and responsive user interfaces. Focused on clean software architecture, backend API design, and delivering scalable web platforms.',
     education: [
       {
         id: 'edu_1',
         degree: 'Diploma in Computer Engineering',
-        institution: 'RK University',
+        institution: 'Demo Institute of Technology',
         field: '',
         startYear: '2024',
         endYear: '2027',
@@ -90,7 +90,7 @@ const resumes = {
       {
         id: 'edu_2',
         degree: 'Secondary Education (10th Grade)',
-        institution: 'Saint Francis School',
+        institution: 'Greenfield Public School',
         field: '',
         startYear: '',
         endYear: '',

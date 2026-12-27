@@ -1,7 +1,7 @@
-import { authService } from './authService';
+import { authService, API_URL } from './authService';
 
 // Admin API service — all calls use the Vite proxy (/api → http://localhost:5001)
-const BASE = `${import.meta.env.VITE_API_URL}/api/admin`;
+const BASE = `${API_URL}/api/admin`;
 
 function getAuthHeaders() {
   const token = authService.getToken();
@@ -16,6 +16,10 @@ async function apiFetch(path, options = {}) {
     ...options,
     headers: { ...getAuthHeaders(), ...(options.headers || {}) },
   });
+  if (res.status === 401) {
+    authService.handleExpiredSession();
+    throw new Error('Your session has expired. Please sign in again.');
+  }
   let data;
   try {
     data = await res.json();

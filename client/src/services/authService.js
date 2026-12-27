@@ -1,5 +1,5 @@
 // Auth context and service
-const API_URL = import.meta.env.VITE_API_URL || 'https://placepro-1.onrender.com';
+export const API_URL = import.meta.env.VITE_API_URL || 'https://placepro-1.onrender.com';
 
 export const authService = {
   async login(email, password) {
@@ -105,6 +105,11 @@ export const authService = {
     sessionStorage.removeItem('pp_user');
   },
 
+  replaceToken(token) {
+    if (localStorage.getItem('pp_token')) localStorage.setItem('pp_token', token);
+    else sessionStorage.setItem('pp_token', token);
+  },
+
   getToken() {
     return localStorage.getItem('pp_token') || sessionStorage.getItem('pp_token');
   },
@@ -115,6 +120,14 @@ export const authService = {
       return stored ? JSON.parse(stored) : null;
     } catch {
       return null;
+    }
+  },
+
+  // Called when the server says the session is no longer valid.
+  handleExpiredSession() {
+    this.clearSession();
+    if (!window.location.pathname.startsWith('/login')) {
+      window.location.assign('/login?expired=1');
     }
   },
 

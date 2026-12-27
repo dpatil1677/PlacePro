@@ -2,14 +2,13 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Search, Code2, Flame, BarChart2, CheckCircle2, Download } from 'lucide-react';
 import StudentLayout from '../components/StudentLayout';
-import { codingApi } from '../services/studentService';
+import { codingApi, activityApi } from '../services/studentService';
 import '../styles/student.css';
 
 function diffClass(d) {
   return d === 'Easy' ? 'easy' : d === 'Medium' ? 'medium' : 'hard';
 }
 
-const TOPICS = ['All', 'Arrays', 'Strings', 'Dynamic Programming', 'Graphs', 'Trees', 'Math', 'Sorting'];
 const DIFFICULTIES = ['All', 'Easy', 'Medium', 'Hard'];
 
 function downloadCSV(data, filename) {
@@ -29,6 +28,12 @@ function downloadCSV(data, filename) {
 export default function CodingPage() {
   const navigate = useNavigate();
   const [problems, setProblems] = useState([]);
+  const [activity, setActivity] = useState(null);
+  useEffect(() => {
+    activityApi.get().then(setActivity).catch(() => setActivity(null));
+  }, []);
+  // Topic options come from the problems that exist, so every option matches something.
+  const TOPICS = ['All', ...[...new Set(problems.map((p) => p.topic).filter(Boolean))].sort()];
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [diffFilter, setDiffFilter] = useState('All');
@@ -109,15 +114,18 @@ export default function CodingPage() {
         <div className="sp-stat-card">
           <div className="sp-stat-info">
             <div className="sp-stat-label">STREAK</div>
-            <div className="sp-stat-value orange">5 <span style={{ fontSize: '20px', fontWeight: 400 }}>days</span></div>
+            <div className="sp-stat-value orange">{activity ? activity.streak : '—'} <span style={{ fontSize: '20px', fontWeight: 400 }}>{activity?.streak === 1 ? 'day' : 'days'}</span></div>
           </div>
           <Flame size={28} color="#f97316" style={{ opacity: 0.8 }} />
         </div>
         {/* Global Rank */}
         <div className="sp-stat-card">
           <div className="sp-stat-info">
-            <div className="sp-stat-label">GLOBAL RANK</div>
-            <div className="sp-stat-value">#990</div>
+            <div className="sp-stat-label">CODING RANK</div>
+            <div className="sp-stat-value">{activity?.codingRank ? `#${activity.codingRank}` : '—'}</div>
+            <div style={{ fontSize: '11.5px', color: '#9ca3af' }}>
+              {activity?.codingRank ? `of ${activity.rankedOutOf} students` : 'Solve a problem to get ranked'}
+            </div>
           </div>
           <BarChart2 size={28} color="#3b82f6" style={{ opacity: 0.8 }} />
         </div>

@@ -66,3 +66,7 @@ export function updateProgressByUserId(userId, updates) {
   );
   return progressStore[userId];
 }
+
+// Starting roadmap and achievements for students whose saved progress has none.
+export const DEFAULT_ROADMAP = ROADMAP;
+export const DEFAULT_ACHIEVEMENTS = ACHIEVEMENTS_LIST.map((a) => ({ ...a, unlocked: false }));

@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { X, ChevronRight, ArrowRight } from 'lucide-react';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { X, ChevronRight, ArrowRight, Menu } from 'lucide-react';
 import PlaceProLogo from '../components/PlaceProLogo';
 import heroStudentImg from '../assets/hero-student.jpg';
 import '../styles/landing.css';
@@ -17,7 +17,7 @@ const features = [
     iconColor: '#7c3aed',
     title: 'Aptitude Engine',
     desc: 'Adaptive quantitative, logical, and verbal reasoning matched to your target companies.',
-    stat: '300+ TESTS',
+    stat: 'TIMED TESTS',
   },
   {
     icon: '</>',
@@ -25,7 +25,7 @@ const features = [
     iconColor: '#0062ff',
     title: 'Coding Challenges',
     desc: 'Company-specific DSA problems with test cases, editorials, and multi-language support.',
-    stat: '1,200+ PROBLEMS',
+    stat: 'EASY TO HARD',
   },
   {
     icon: '🖥',
@@ -33,7 +33,7 @@ const features = [
     iconColor: '#0d9488',
     title: 'AI Interviews',
     desc: 'Real-time AI practice rounds. Get scored on communication, clarity, and relevance instantly.',
-    stat: '500+ QUESTIONS',
+    stat: 'INSTANT SCORING',
   },
   {
     icon: '📄',
@@ -41,7 +41,7 @@ const features = [
     iconColor: '#ea580c',
     title: 'ATS Resume Builder',
     desc: 'Craft data-driven resumes that bypass automated screening — live ATS score with instant AI suggestions.',
-    stat: '97% ATS SCORE',
+    stat: 'LIVE ATS SCORE',
   },
 ];
 
@@ -49,6 +49,17 @@ export default function LandingPage() {
   const [announcementVisible, setAnnouncementVisible] = useState(true);
   const navigate = useNavigate();
   const wrap = useRef(null);
+  const { hash } = useLocation();
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  // Links like /#features from other pages arrive before the section exists;
+  // scroll once it has rendered.
+  useEffect(() => {
+    if (!hash) return;
+    const id = decodeURIComponent(hash.slice(1));
+    const timer = setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+    return () => clearTimeout(timer);
+  }, [hash]);
 
   useEffect(() => {
     const el = wrap.current;
@@ -103,7 +114,25 @@ export default function LandingPage() {
               Start Preparing <ChevronRight size={15} />
             </button>
           </Link>
+          <button
+            className="navbar-menu-btn"
+            aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+            aria-expanded={menuOpen}
+            aria-controls="landing-mobile-menu"
+            onClick={() => setMenuOpen((o) => !o)}
+          >
+            {menuOpen ? <X size={20} /> : <Menu size={20} />}
+          </button>
         </div>
+        {menuOpen && (
+          <div id="landing-mobile-menu" className="navbar-mobile-menu" onClick={() => setMenuOpen(false)}>
+            <a href="#features">Features</a>
+            <a href="#companies">Companies</a>
+            <a href="#universities">For Universities</a>
+            <Link to="/docs">Docs</Link>
+            <Link to="/login" className="navbar-mobile-signin">Sign in</Link>
+          </div>
+        )}
       </nav>
 
       {/* Hero Section — Pinned Scroll-Driven Animation */}
@@ -151,16 +180,16 @@ export default function LandingPage() {
 
           <div className="hero-tiles">
             <div className="hero-tile">
-              <span className="hero-tile-val">50K+</span>
-              <span className="hero-tile-label">Students Placed</span>
+              <span className="hero-tile-val">4-in-1</span>
+              <span className="hero-tile-label">Prep Modules</span>
             </div>
             <div className="hero-tile">
-              <span className="hero-tile-val">300+</span>
-              <span className="hero-tile-label">Partner Companies</span>
+              <span className="hero-tile-val">Live</span>
+              <span className="hero-tile-label">Campus Drives</span>
             </div>
             <div className="hero-tile">
-              <span className="hero-tile-val">4.9 ★</span>
-              <span className="hero-tile-label">Student Rating</span>
+              <span className="hero-tile-val">PDF</span>
+              <span className="hero-tile-label">Resume Export</span>
             </div>
           </div>
 
@@ -181,7 +210,7 @@ export default function LandingPage() {
       <div className="landing-company-strip" id="companies">
         <div className="landing-company-strip-inner">
           <div className="landing-strip-label">
-            <div className="landing-strip-label-text">COMPANIES HIRING</div>
+            <div className="landing-strip-label-text">COMPANIES TO PREPARE FOR</div>
           </div>
           <div className="landing-strip-scroll">
             <div className="landing-strip-track">
@@ -225,10 +254,10 @@ export default function LandingPage() {
       <section className="trust-section" id="universities">
         <div className="trust-stats">
           {[
-            { value: '50K+', label: 'STUDENTS PLACED' },
-            { value: '300+', label: 'PARTNER COMPANIES' },
-            { value: '98%', label: 'INTERVIEW ACCURACY' },
-            { value: '4.9★', label: 'STUDENT RATING' },
+            { value: '4-in-1', label: 'APTITUDE · CODING · INTERVIEW · RESUME' },
+            { value: 'Live', label: 'PLACEMENT DRIVES' },
+            { value: 'Instant', label: 'INTERVIEW FEEDBACK' },
+            { value: 'PDF', label: 'RESUME EXPORT' },
           ].map((s) => (
             <div key={s.label} className="trust-stat">
               <div className="trust-stat-value">{s.value}</div>
@@ -239,7 +268,7 @@ export default function LandingPage() {
 
         <div className="trust-colleges">
           <div>
-            <div className="trust-colleges-badge">TRUSTED BY UNIVERSITIES</div>
+            <div className="trust-colleges-badge">BUILT FOR UNIVERSITIES</div>
             <h2 className="trust-colleges-heading">
               Built for top-tier<br />engineering colleges.
             </h2>
@@ -289,8 +318,8 @@ export default function LandingPage() {
           Ready to secure<br />your dream job?
         </h2>
         <p className="final-cta-desc">
-          Join 50,000+ students who have already cracked top product companies using
-          PlacePro's AI-powered preparation stack.
+          Prepare for top product companies with PlacePro's aptitude, coding,
+          interview and resume tools in one place.
         </p>
         <div className="final-cta-buttons">
           <Link to="/register">

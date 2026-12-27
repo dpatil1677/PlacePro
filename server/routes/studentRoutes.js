@@ -1,27 +1,37 @@
-import { Router } from 'express';
+import rateLimit from 'express-rate-limit';
+import { asyncRouter } from '../utils/asyncRouter.js';
 import { protect } from '../middleware/authMiddleware.js';
 import {
   getDashboard,
   listAptitudeTests, getAptitudeTest, submitAptitudeTest, getAptitudeResults,
-  listCodingProblems, getCodingProblem,
+  listCodingProblems, getCodingProblem, runCode, submitCode,
   listInterviewTopics, getInterviewQuestions, submitInterview, listInterviewSessions,
   getResume, updateResume, exportResume,
   listCompanies, getCompany,
   getProgress, getAchievements,
   listDrivesForStudent, getDrive, applyToDrive, getMyApplications,
   getStudentNotifications,
+  getActivity,
 } from '../controllers/studentController.js';
 
-const router = Router();
+const router = asyncRouter();
 
 // All student routes require authentication
 router.use(protect);
 
-// Code execution is switched off: utils/codeRunner.js runs student code without a
-// real sandbox, so it could read server secrets. Do not reconnect runCode/submitCode
-// until code runs in an isolated service.
-const codeExecutionDisabled = (req, res) =>
-  res.status(503).json({ message: 'Running and submitting code is temporarily unavailable.' });
+// Code runs in Judge0, never on this server (utils/judge.js). Each sandbox run costs
+// money or capacity, so limit runs per student, not per IP.
+const perStudent = (limit, windowMinutes, message) =>
+  rateLimit({
+    windowMs: windowMinutes * 60 * 1000,
+    limit,
+    keyGenerator: (req) => `user:${req.user.id}`,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    message: { message },
+  });
+const runLimiter = perStudent(30, 10, 'Too many runs. Please wait a few minutes and try again.');
+const submitLimiter = perStudent(15, 10, 'Too many submissions. Please wait a few minutes and try again.');
 
 // Dashboard
 router.get('/dashboard', getDashboard);
@@ -35,8 +45,8 @@ router.get('/aptitude/results', getAptitudeResults);
 // Coding
 router.get('/coding/problems', listCodingProblems);
 router.get('/coding/problems/:id', getCodingProblem);
-router.post('/coding/problems/:id/run', codeExecutionDisabled);
-router.post('/coding/problems/:id/submit', codeExecutionDisabled);
+router.post('/coding/problems/:id/run', runLimiter, runCode);
+router.post('/coding/problems/:id/submit', submitLimiter, submitCode);
 
 // Interview
 router.get('/interview/topics', listInterviewTopics);
@@ -62,6 +72,9 @@ router.get('/drives/applications', getMyApplications);
 // Progress
 router.get('/progress', getProgress);
 router.get('/achievements', getAchievements);
+
+// Activity (dashboard chart, streak, coding rank)
+router.get('/activity', getActivity);
 
 // Notifications
 router.get('/notifications', getStudentNotifications);
