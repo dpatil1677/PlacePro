@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, FileText, BookOpen, Code2, MessageSquare,
-  Building2, TrendingUp, LogOut, Menu, X,
+  Building2, TrendingUp, LogOut, Menu, X, UserCircle,
 } from 'lucide-react';
 import PlaceProLogo from './PlaceProLogo';
 import NotificationBell from './NotificationBell';
@@ -17,6 +17,7 @@ const navItems = [
   { id: 'interview', label: 'Interview', icon: MessageSquare,   path: '/student/interview' },
   { id: 'companies', label: 'Companies', icon: Building2,       path: '/student/companies' },
   { id: 'progress',  label: 'Progress',  icon: TrendingUp,      path: '/student/progress' },
+  { id: 'profile',   label: 'Profile',   icon: UserCircle,      path: '/student/profile' },
 ];
 
 function getInitials(name = '') {
@@ -27,6 +28,13 @@ export default function StudentLayout({ children }) {
   const navigate = useNavigate();
   const user = authService.getUser();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  // Re-read the stored user when the profile page changes it.
+  const [, refreshUser] = useState(0);
+  useEffect(() => {
+    const onUserUpdated = () => refreshUser((n) => n + 1);
+    window.addEventListener('pp-user-updated', onUserUpdated);
+    return () => window.removeEventListener('pp-user-updated', onUserUpdated);
+  }, []);
 
   const handleLogout = () => {
     authService.clearSession();
@@ -102,13 +110,15 @@ export default function StudentLayout({ children }) {
         </nav>
 
         <div className="sidebar-user">
-          <div className="sidebar-avatar">
-            {getInitials(user?.name || 'Arjun Sharma')}
-          </div>
-          <div className="sidebar-user-info">
-            <div className="sidebar-user-name">{user?.name || 'Arjun Sharma'}</div>
-            <div className="sidebar-user-email">{user?.email || 'student@placepro.com'}</div>
-          </div>
+          <Link to="/student/profile" className="sidebar-user-link" onClick={closeSidebar} title="My profile">
+            <div className="sidebar-avatar">
+              {getInitials(user?.name || 'Student')}
+            </div>
+            <div className="sidebar-user-info">
+              <div className="sidebar-user-name">{user?.name || 'Student'}</div>
+              <div className="sidebar-user-email">{user?.email || ''}</div>
+            </div>
+          </Link>
           <button onClick={handleLogout} title="Logout" className="sidebar-logout-btn">
             <LogOut size={15} />
           </button>

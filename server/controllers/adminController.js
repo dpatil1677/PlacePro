@@ -973,7 +973,7 @@ export const updateAdminPassword = async (req, res) => {
     const user = await prisma.user.findUnique({ where: { id: req.user.id } });
     const ok = user && (await bcrypt.compare(currentPassword, user.password));
     if (!ok) {
-      return res.status(401).json({ message: 'Current password is incorrect.' });
+      return res.status(400).json({ message: 'Current password is incorrect.' });
     }
     const updated = await prisma.user.update({
       where: { id: req.user.id },

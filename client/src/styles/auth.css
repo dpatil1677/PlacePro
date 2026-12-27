@@ -209,6 +209,12 @@
   justify-content: center;
   gap: 8px;
   transition: background-color 0.15s ease, transform 0.1s ease;
+}
+
+/* Space above the submit button: only inside the sign-in / sign-up / reset forms,
+   so it doesn't push dashboard buttons out of line. */
+.auth-form-container .btn-primary,
+.lamp-login-page .btn-primary {
   margin-top: 8px;
 }
 

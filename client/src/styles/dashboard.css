@@ -1296,3 +1296,6 @@
 @media (max-width: 768px) {
   .dashboard-header .notif-wrap { display: none; }
 }
+
+.sidebar-user-link { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; color: inherit; border-radius: 8px; }
+.sidebar-user-link:hover .sidebar-user-name { text-decoration: underline; }

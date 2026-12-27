@@ -216,7 +216,15 @@ img {
   line-height: 1.25;
   white-space: nowrap;
   box-sizing: border-box;
+  min-height: 40px;
+  vertical-align: middle;
+  text-decoration: none;
 }
+/* Icons sit on the text's centre line, not its baseline. */
+.btn-primary svg,
+.btn-outline svg,
+.btn-secondary svg,
+.btn-red-outline svg { flex: 0 0 auto; display: block; }
 .btn-outline,
 .btn-secondary {
   background: #ffffff;
@@ -226,3 +234,17 @@ img {
 .btn-primary:disabled,
 .btn-outline:disabled,
 .btn-secondary:disabled { opacity: 0.55; cursor: not-allowed; transform: none; box-shadow: none; }
+
+/* Password field with show/hide eye button */
+.pw-field { position: relative; width: 100%; display: flex; align-items: center; }
+.pw-field .pw-input { width: 100%; padding-right: 42px !important; }
+.pw-toggle {
+  position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+  width: 32px; height: 32px; padding: 0; border: none; background: transparent;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: #6b7280; border-radius: 6px; cursor: pointer;
+}
+.pw-toggle:hover { color: #0B1224; background: rgba(0,0,0,0.05); }
+.pw-toggle:focus-visible { outline: 2px solid #0062ff; outline-offset: 1px; }
+.input-error-wrap:has(.pw-field) .input-error-icon { right: 42px; }
+.input-error-wrap:has(.pw-field .is-invalid) .pw-input { padding-right: 70px !important; }

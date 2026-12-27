@@ -12,6 +12,7 @@ import {
   listDrivesForStudent, getDrive, applyToDrive, getMyApplications,
   getStudentNotifications,
   getActivity,
+  getProfile, updateProfile, changeStudentPassword,
 } from '../controllers/studentController.js';
 
 const router = asyncRouter();
@@ -72,6 +73,12 @@ router.get('/drives/applications', getMyApplications);
 // Progress
 router.get('/progress', getProgress);
 router.get('/achievements', getAchievements);
+
+// Profile
+const passwordLimiter = perStudent(10, 15, 'Too many password attempts. Please wait and try again.');
+router.get('/profile', getProfile);
+router.put('/profile', updateProfile);
+router.put('/profile/password', passwordLimiter, changeStudentPassword);
 
 // Activity (dashboard chart, streak, coding rank)
 router.get('/activity', getActivity);

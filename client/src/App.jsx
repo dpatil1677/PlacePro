@@ -18,6 +18,7 @@ import CompaniesPage from './pages/CompaniesPage';
 import CompanyDetailPage from './pages/CompanyDetailPage';
 import DriveDetailPage from './pages/DriveDetailPage';
 import ProgressPage from './pages/ProgressPage';
+import ProfilePage from './pages/ProfilePage';
 import AdminDashboard from './pages/AdminDashboard';
 import AdminStudents from './pages/AdminStudents';
 import AdminCompanies from './pages/AdminCompanies';
@@ -76,6 +77,7 @@ export default function App() {
         <Route path="/student/companies/:id" element={<StudentRoute><CompanyDetailPage /></StudentRoute>} />
         <Route path="/student/drives/:id" element={<StudentRoute><DriveDetailPage /></StudentRoute>} />
         <Route path="/student/progress" element={<StudentRoute><ProgressPage /></StudentRoute>} />
+        <Route path="/student/profile" element={<StudentRoute><ProfilePage /></StudentRoute>} />
 
         {/* Admin routes */}
         <Route path="/admin/dashboard" element={<AdminRoute><AdminDashboard /></AdminRoute>} />

@@ -105,6 +105,14 @@ export const authService = {
     sessionStorage.removeItem('pp_user');
   },
 
+  // Update the stored user (e.g. after editing the profile) wherever it is kept.
+  updateUser(changes) {
+    const store = localStorage.getItem('pp_user') ? localStorage : sessionStorage;
+    const current = this.getUser() || {};
+    store.setItem('pp_user', JSON.stringify({ ...current, ...changes }));
+    window.dispatchEvent(new Event('pp-user-updated'));
+  },
+
   replaceToken(token) {
     if (localStorage.getItem('pp_token')) localStorage.setItem('pp_token', token);
     else sessionStorage.setItem('pp_token', token);

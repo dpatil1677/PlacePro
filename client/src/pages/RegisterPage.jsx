@@ -7,6 +7,7 @@ import { authService } from '../services/authService';
 import { passwordProblem } from '../utils/passwordPolicy';
 import { BRANCHES, BRANCH_LABELS } from '../utils/branches';
 import '../styles/auth.css';
+import PasswordField from '../components/PasswordField';
 
 // Subtle metallic click sound synthesized with Web Audio API
 function playClickSound(isOn) {
@@ -260,7 +261,7 @@ export default function RegisterPage() {
                 <div className="form-group" style={{ marginBottom: 11 }}>
                   <label className="form-label" htmlFor="reg-password" style={{ marginBottom: 4, fontSize: 12 }}>Password</label>
                   <div className="input-error-wrap">
-                    <input key={`pass-${shakeKey}`} id="reg-password" name="password" type="password" className={`form-input${fieldErrors.password ? ' is-invalid' : ''}`} placeholder="10+ chars, A-Z, a-z, 0-9" value={form.password} onChange={handleChange} autoComplete="new-password" style={{ padding: '8px 12px', paddingRight: fieldErrors.password ? 34 : 12, fontSize: 13 }} />
+                    <PasswordField key={`pass-${shakeKey}`} id="reg-password" name="password" className={`form-input${fieldErrors.password ? ' is-invalid' : ''}`} placeholder="10+ chars, A-Z, a-z, 0-9" value={form.password} onChange={handleChange} autoComplete="new-password" style={{ padding: '8px 12px', fontSize: 13 }} />
                     {fieldErrors.password && <span className="input-error-icon" aria-hidden="true"><XCircle size={15} /></span>}
                   </div>
                   {fieldErrors.password && <div className="field-error-msg"><AlertCircle size={12} /><span>{fieldErrors.password}</span></div>}
@@ -345,7 +346,7 @@ export default function RegisterPage() {
             <div className="form-group">
               <label className="form-label" htmlFor="m-reg-password">Password</label>
               <div className="input-error-wrap">
-                <input key={`m-pass-${shakeKey}`} id="m-reg-password" name="password" type="password" className={`form-input${fieldErrors.password ? ' is-invalid' : ''}`} placeholder="10+ chars, A-Z, a-z, 0-9" value={form.password} onChange={handleChange} autoComplete="new-password" />
+                <PasswordField key={`m-pass-${shakeKey}`} id="m-reg-password" name="password" className={`form-input${fieldErrors.password ? ' is-invalid' : ''}`} placeholder="10+ chars, A-Z, a-z, 0-9" value={form.password} onChange={handleChange} autoComplete="new-password" />
                 {fieldErrors.password && <span className="input-error-icon" aria-hidden="true"><XCircle size={16} /></span>}
               </div>
               {fieldErrors.password && <div className="field-error-msg"><AlertCircle size={13} /><span>{fieldErrors.password}</span></div>}
@@ -517,10 +518,10 @@ export function OriginalRegisterPage() {
             </div>
             <div className="form-group">
               <label className="form-label" htmlFor="orig-reg-password">Password</label>
-              <input
+              <PasswordField
                 id="orig-reg-password"
                 name="password"
-                type="password"
+               
                 className="form-input"
                 placeholder="········"
                 value={form.password}

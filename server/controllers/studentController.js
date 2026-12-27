@@ -1,4 +1,8 @@
 import prisma from '../db.js';
+import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
+import { JWT_SECRET } from '../utils/config.js';
+import { passwordProblem } from '../utils/passwordPolicy.js';
 import { isDeadlinePassed } from '../utils/deadline.js';
 import { normalizeBranch } from '../utils/branches.js';
 
@@ -649,9 +653,11 @@ export async function getResume(req, res) {
     }
   } catch (e) {
     console.error('getResume error:', e);
+    return res.status(500).json({ message: 'Could not load your resume. Please try again.' });
   }
 
-  res.json(getBackupResume(req.user.id));
+  // No saved resume yet: start empty (never someone else's or sample data).
+  res.json({});
 }
 
 export async function updateResume(req, res) {
@@ -1242,4 +1248,73 @@ export async function getActivity(req, res) {
   const rank = mine > 0 ? 1 + solvedCounts.filter((s) => s._count.problemId > mine).length : null;
 
   res.json({ weekly, streak, codingRank: rank, rankedOutOf: students });
+}
+
+// ── Profile ──
+const profileFor = async (userId) => {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { id: true, name: true, email: true, college: true, branch: true, gradYear: true, createdAt: true, role: true },
+  });
+  const student = await prisma.student.findUnique({ where: { userId }, select: { placed: true, package: true, status: true } });
+  return { ...user, placed: !!student?.placed, package: student?.package || null };
+};
+
+export async function getProfile(req, res) {
+  res.json(await profileFor(req.user.id));
+}
+
+// Students can edit their name, college, branch and batch. Email stays fixed (it is the login).
+export async function updateProfile(req, res) {
+  const { name, college, branch, gradYear } = req.body || {};
+  const clean = (v) => (typeof v === 'string' ? v.trim() : '');
+  const data = {};
+  if (name !== undefined) {
+    if (!clean(name) || clean(name).length > 80) return res.status(400).json({ message: 'Name must be 1–80 characters.' });
+    data.name = clean(name);
+  }
+  if (college !== undefined) {
+    if (clean(college).length > 120) return res.status(400).json({ message: 'College name is too long.' });
+    data.college = clean(college);
+  }
+  if (branch !== undefined) data.branch = normalizeBranch(clean(branch));
+  if (gradYear !== undefined) {
+    const y = clean(String(gradYear));
+    if (y && !/^\d{4}$/.test(y)) return res.status(400).json({ message: 'Batch must be a 4-digit year.' });
+    data.gradYear = y;
+  }
+  await prisma.user.update({ where: { id: req.user.id }, data });
+  // Keep the admin's student list in step.
+  const studentData = {};
+  if (data.name) studentData.name = data.name;
+  if (data.branch) studentData.branch = data.branch;
+  if (data.gradYear) studentData.gradYear = data.gradYear;
+  if (Object.keys(studentData).length) {
+    await prisma.student.updateMany({ where: { userId: req.user.id }, data: studentData });
+  }
+  res.json({ message: 'Profile saved.', profile: await profileFor(req.user.id) });
+}
+
+// Change password: signs out other sessions and returns a fresh token for this one.
+export async function changeStudentPassword(req, res) {
+  const { currentPassword, newPassword } = req.body || {};
+  if (typeof currentPassword !== 'string' || !currentPassword || typeof newPassword !== 'string') {
+    return res.status(400).json({ message: 'Current and new passwords are required.' });
+  }
+  const problem = passwordProblem(newPassword);
+  if (problem) return res.status(400).json({ message: problem });
+  const user = await prisma.user.findUnique({ where: { id: req.user.id } });
+  if (!user || !(await bcrypt.compare(currentPassword, user.password))) {
+    return res.status(400).json({ message: 'Current password is incorrect.' });
+  }
+  const updated = await prisma.user.update({
+    where: { id: req.user.id },
+    data: { password: await bcrypt.hash(newPassword, 12), tokenVersion: { increment: 1 } },
+  });
+  const token = jwt.sign(
+    { id: updated.id, email: updated.email, role: updated.role, name: updated.name, tv: updated.tokenVersion },
+    JWT_SECRET,
+    { expiresIn: '7d' }
+  );
+  res.json({ message: 'Password changed.', token });
 }

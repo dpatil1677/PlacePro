@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import PlaceProLogo from '../components/PlaceProLogo';
 import { authService } from '../services/authService';
 import '../styles/auth.css';
+import PasswordField from '../components/PasswordField';
 
 // Subtle metallic pull-chain click sound synthesized with Web Audio API
 function playClickSound(isOn) {
@@ -271,10 +272,10 @@ export default function LoginPage() {
                 <div className="form-group">
                   <label className="form-label" htmlFor="login-password">Password</label>
                   <div className="input-error-wrap">
-                    <input
+                    <PasswordField
                       key={`pass-${shakeKey}`}
                       id="login-password"
-                      type="password"
+                     
                       className={`form-input${fieldErrors.password ? ' is-invalid' : ''}`}
                       placeholder="········"
                       value={password}
@@ -388,10 +389,10 @@ export default function LoginPage() {
             <div className="form-group">
               <label className="form-label" htmlFor="m-login-password">Password</label>
               <div className="input-error-wrap">
-                <input
+                <PasswordField
                   key={`m-pass-${shakeKey}`}
                   id="m-login-password"
-                  type="password"
+                 
                   className={`form-input${fieldErrors.password ? ' is-invalid' : ''}`}
                   placeholder="········"
                   value={password}
@@ -557,9 +558,9 @@ export function OriginalLoginPage() {
 
             <div className="form-group">
               <label className="form-label" htmlFor="login-password">Password</label>
-              <input
+              <PasswordField
                 id="login-password"
-                type="password"
+               
                 className="form-input"
                 placeholder="········"
                 value={password}

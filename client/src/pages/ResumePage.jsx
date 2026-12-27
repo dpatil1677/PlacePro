@@ -29,12 +29,12 @@ const TABS = [
 
 const SAMPLE_RESUME = {
   personal: {
-    fullName: 'Aarav Sharma',
-    email: 'aarav.sharma@example.com',
+    fullName: 'Dhruv Patil',
+    email: 'dhruv.patil@example.com',
     phone: '+91 90000 00000',
     location: '',
-    linkedin: 'linkedin.com/in/aarav-sharma-example',
-    github: 'github.com/aarav-sharma-example',
+    linkedin: 'linkedin.com/in/dhruv-patil-example',
+    github: 'github.com/dhruv-patil-example',
   },
   summary:
     'Computer Engineering student (9.22/10 CGPA) and aspiring Full-Stack Web Developer with hands-on experience building web applications using React, Node.js, Express, Laravel, PHP, and MySQL. Skilled in designing RESTful APIs, relational database schemas, JWT authentication, and responsive user interfaces. Focused on clean software architecture, backend API design, and delivering scalable web platforms.',
@@ -137,15 +137,26 @@ const SAMPLE_RESUME = {
   experience: [],
 };
 
-// New students start with a blank resume holding their own name and email.
-// The sample is only loaded when they ask for it ("Load sample").
+// New students start with an empty resume; the preview fills in as they type.
+// The example is only loaded when they ask for it ("Load sample").
 function blankResume() {
-  const user = authService.getUser();
-  return normalizeResumeData({ personal: { fullName: user?.name || '', email: user?.email || '' } });
+  return normalizeResumeData({});
 }
 
+// True when nothing has been entered yet.
+function isResumeEmpty(r) {
+  const p = r.personal || {};
+  const anyPersonal = ['fullName', 'email', 'phone', 'location', 'linkedin', 'github'].some((k) => String(p[k] || '').trim());
+  const anySkills = Object.values(r.technicalSkills || {}).some((v) => String(v || '').trim());
+  return !anyPersonal && !String(r.summary || '').trim() && !anySkills &&
+    !['education', 'projects', 'skills', 'certifications', 'experience'].some((k) => (r[k] || []).length);
+}
+
+// Unsaved edits are kept in this browser until the draft is saved.
+const draftKey = () => `pp_resume_draft_${authService.getUser()?.id || 'me'}`;
+
 function normalizeResumeData(data) {
-  if (!data) return blankResume();
+  if (!data) data = {};
   return {
     personal: {
       fullName: '',
@@ -173,6 +184,53 @@ function normalizeResumeData(data) {
   };
 }
 
+// Splits the rendered resume across as many A4 pages as it needs. Page breaks are
+// placed between lines (never through a line of text), and pages after the first
+// get the same top margin as the sheet itself.
+function addCanvasAsA4Pages(pdf, canvas, sheet) {
+  const sheetRect = sheet.getBoundingClientRect();
+  const cssW = sheetRect.width;
+  const scale = canvas.width / cssW; // canvas pixels per CSS pixel
+  const pageH = cssW * (297 / 210); // A4 page height in CSS pixels
+  const style = getComputedStyle(sheet);
+  const margin = Math.max(24, parseFloat(style.paddingTop) || 0);
+  const total = canvas.height / scale;
+
+  // Safe break points: the bottom edge of each line-level element.
+  const blocks = sheet.querySelectorAll('h1, h2, h3, h4, p, li, tr, .ats-resume-section > div, .ats-resume-header, [class*="ats-entry"], [class*="ats-item"]');
+  const bottoms = [...blocks].map((el) => el.getBoundingClientRect().bottom - sheetRect.top).filter((b) => b > 0).sort((x, y) => x - y);
+
+  const slices = [];
+  let start = 0;
+  while (start < total - 1) {
+    const room = slices.length === 0 ? pageH - margin : pageH - 2 * margin;
+    let end = start + room;
+    if (end >= total) {
+      end = total;
+    } else {
+      const fit = bottoms.filter((b) => b > start + room * 0.5 && b <= end);
+      if (fit.length) end = fit[fit.length - 1] + 2;
+    }
+    slices.push([start, end]);
+    start = end;
+  }
+
+  const pxToMm = 210 / cssW;
+  slices.forEach(([from, to], i) => {
+    const h = Math.ceil((to - from) * scale);
+    const part = document.createElement('canvas');
+    part.width = canvas.width;
+    part.height = h;
+    const ctx = part.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, part.width, h);
+    ctx.drawImage(canvas, 0, Math.floor(from * scale), canvas.width, h, 0, 0, canvas.width, h);
+    if (i > 0) pdf.addPage('a4', 'portrait');
+    const top = i === 0 ? 0 : margin * pxToMm;
+    pdf.addImage(part.toDataURL('image/png', 1.0), 'PNG', 0, top, 210, (to - from) * pxToMm, undefined, 'FAST');
+  });
+}
+
 export default function ResumePage() {
   const [activeTab, setActiveTab] = useState('personal');
   const [resumeData, setResumeData] = useState(blankResume);
@@ -182,22 +240,48 @@ export default function ResumePage() {
   const [exporting, setExporting] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const resumePreviewRef = useRef(null);
+  const savedJsonRef = useRef(JSON.stringify(blankResume())); // last version saved on the server
+  const [restoredDraft, setRestoredDraft] = useState(false);
+  const [loadError, setLoadError] = useState('');
 
   useEffect(() => {
     resumeApi
       .get()
       .then((data) => {
-        if (data && (data.personal?.fullName || data.education?.length > 0 || data.projects?.length > 0)) {
-          setResumeData(normalizeResumeData(data));
+        const saved = normalizeResumeData(data);
+        savedJsonRef.current = JSON.stringify(saved);
+        // Unsaved edits from last time win over the saved copy; the student can discard them.
+        let local = null;
+        try { local = JSON.parse(localStorage.getItem(draftKey()) || 'null'); } catch { local = null; }
+        if (local?.data && JSON.stringify(normalizeResumeData(local.data)) !== savedJsonRef.current) {
+          setResumeData(normalizeResumeData(local.data));
+          setRestoredDraft(true);
         } else {
-          setResumeData(blankResume());
+          setResumeData(saved);
         }
       })
-      .catch(() => {
-        setResumeData(blankResume());
+      .catch((e) => {
+        setLoadError(e.message || 'Could not load your resume.');
       })
       .finally(() => setLoading(false));
   }, []);
+
+  // Keep unsaved edits in this browser so nothing is lost on refresh.
+  const hasUnsaved = !loading && JSON.stringify(resumeData) !== savedJsonRef.current;
+  useEffect(() => {
+    if (loading) return;
+    const t = setTimeout(() => {
+      if (JSON.stringify(resumeData) === savedJsonRef.current) localStorage.removeItem(draftKey());
+      else localStorage.setItem(draftKey(), JSON.stringify({ data: resumeData, at: Date.now() }));
+    }, 400);
+    return () => clearTimeout(t);
+  }, [resumeData, loading]);
+
+  const discardLocalDraft = () => {
+    localStorage.removeItem(draftKey());
+    setResumeData(JSON.parse(savedJsonRef.current));
+    setRestoredDraft(false);
+  };
 
   const handleChangePersonal = (field, val) => {
     setResumeData((prev) => ({
@@ -401,6 +485,9 @@ export default function ResumePage() {
     setSaveSuccess(false);
     try {
       await resumeApi.update(resumeData);
+      savedJsonRef.current = JSON.stringify(resumeData);
+      localStorage.removeItem(draftKey());
+      setRestoredDraft(false);
       setSaveSuccess(true);
       setTimeout(() => setSaveSuccess(false), 3000);
     } catch {
@@ -411,7 +498,7 @@ export default function ResumePage() {
   };
 
   const handleLoadSample = () => {
-    if (window.confirm('Load sample resume data (Aarav Sharma template)? Any unsaved edits will be replaced.')) {
+    if (window.confirm('Load the example resume (Dhruv Patil template)? Any unsaved edits will be replaced.')) {
       setResumeData(SAMPLE_RESUME);
     }
   };
@@ -419,7 +506,10 @@ export default function ResumePage() {
   // High-Resolution PDF Download
   const handleExport = async () => {
     const input = document.getElementById('resume-preview-doc');
-    if (!input) return;
+    if (!input) {
+      alert('Add some details to your resume first.');
+      return;
+    }
     setExporting(true);
     try {
       const canvas = await html2canvas(input, {
@@ -428,15 +518,8 @@ export default function ResumePage() {
         logging: false,
         backgroundColor: '#ffffff',
       });
-      const imgData = canvas.toDataURL('image/png', 1.0);
-      const pdf = new jsPDF({
-        orientation: 'portrait',
-        unit: 'mm',
-        format: 'a4',
-      });
-      const pdfWidth = 210;
-      const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
-      pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight, undefined, 'FAST');
+      const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+      addCanvasAsA4Pages(pdf, canvas, input);
       const filename = `${(resumeData.personal.fullName || 'Resume').replace(/\s+/g, '_')}_Resume.pdf`;
       pdf.save(filename);
     } catch (e) {
@@ -700,7 +783,7 @@ export default function ResumePage() {
             <Sparkles size={14} color="#0284c7" /> Example Template
           </button>
           <button className="btn-outline" onClick={handleSave} disabled={saving}>
-            <Save size={14} /> {saving ? 'Saving...' : 'Save Draft'}
+            <Save size={14} /> {saving ? 'Saving...' : hasUnsaved ? 'Save Draft •' : 'Save Draft'}
           </button>
           <button
             className="btn-outline"
@@ -730,9 +813,18 @@ export default function ResumePage() {
             fontSize: '13.5px',
           }}
         >
-          <CheckCircle size={16} /> Resume saved successfully!
+          <CheckCircle size={16} /> Draft saved. You can come back and continue any time.
         </div>
       )}
+
+      {restoredDraft && (
+        <div className="resume-notice">
+          <span>Your unsaved changes from last time were restored.</span>
+          <button className="btn-outline" onClick={discardLocalDraft}>Discard them</button>
+        </div>
+      )}
+
+      {loadError && <div className="resume-notice error"><span>{loadError}</span></div>}
 
       {loading ? (
         <div className="sp-loading">Loading resume...</div>
@@ -762,7 +854,7 @@ export default function ResumePage() {
                       <input
                         type="text"
                         className="resume-form-input"
-                        placeholder="e.g. Aarav Sharma"
+                        placeholder="e.g. Dhruv Patil"
                         value={resumeData.personal.fullName || ''}
                         onChange={(e) => handleChangePersonal('fullName', e.target.value)}
                       />
@@ -774,7 +866,7 @@ export default function ResumePage() {
                         <input
                           type="email"
                           className="resume-form-input"
-                          placeholder="aarav.sharma@example.com"
+                          placeholder="dhruv.patil@example.com"
                           value={resumeData.personal.email || ''}
                           onChange={(e) => handleChangePersonal('email', e.target.value)}
                         />
@@ -797,7 +889,7 @@ export default function ResumePage() {
                         <input
                           type="text"
                           className="resume-form-input"
-                          placeholder="linkedin.com/in/aarav-sharma-example"
+                          placeholder="linkedin.com/in/your-name"
                           value={resumeData.personal.linkedin || ''}
                           onChange={(e) => handleChangePersonal('linkedin', e.target.value)}
                         />
@@ -807,7 +899,7 @@ export default function ResumePage() {
                         <input
                           type="text"
                           className="resume-form-input"
-                          placeholder="github.com/aarav-sharma-example"
+                          placeholder="github.com/your-name"
                           value={resumeData.personal.github || ''}
                           onChange={(e) => handleChangePersonal('github', e.target.value)}
                         />
@@ -1293,6 +1385,12 @@ export default function ResumePage() {
 
               <div className="sp-card-body" style={{ padding: '20px', background: '#f8fafc', overflowX: 'auto' }}>
                 {/* ═══ THE EXACT ATS RESUME DOCUMENT SHEET ═══ */}
+                {isResumeEmpty(resumeData) ? (
+                  <div className="resume-preview-empty">
+                    <div className="resume-preview-empty-title">Your resume preview will appear here</div>
+                    <div>Start filling in your details on the left, or press "Load sample" to see an example.</div>
+                  </div>
+                ) : (
                 <div id="resume-preview-doc" ref={resumePreviewRef} className="ats-resume-sheet">
                   {/* Header */}
                   <div className="ats-resume-header">
@@ -1541,6 +1639,7 @@ export default function ResumePage() {
                     </div>
                   )}
                 </div>
+                )}
               </div>
             </div>
           </div>

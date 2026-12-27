@@ -5,6 +5,7 @@ import { adminSettingsApi, adminActivityApi } from '../services/adminService';
 import { authService } from '../services/authService';
 import { passwordProblem } from '../utils/passwordPolicy';
 import '../styles/admin.css';
+import PasswordField from '../components/PasswordField';
 
 export default function AdminSettings() {
   const [profile, setProfile] = useState(null);
@@ -142,15 +143,15 @@ export default function AdminSettings() {
             )}
             <div className="form-row">
               <label className="form-label">Current Password</label>
-              <input className="form-input" type="password" name="currentPassword" value={pwForm.currentPassword} onChange={handlePwChange} placeholder="Current password" />
+              <PasswordField className="form-input" name="currentPassword" value={pwForm.currentPassword} onChange={handlePwChange} placeholder="Current password" />
             </div>
             <div className="form-row">
               <label className="form-label">New Password</label>
-              <input className="form-input" type="password" name="newPassword" value={pwForm.newPassword} onChange={handlePwChange} placeholder="New password (10+ chars, A-Z, a-z, 0-9)" />
+              <PasswordField className="form-input" name="newPassword" value={pwForm.newPassword} onChange={handlePwChange} placeholder="New password (10+ chars, A-Z, a-z, 0-9)" />
             </div>
             <div className="form-row">
               <label className="form-label">Confirm New Password</label>
-              <input className="form-input" type="password" name="confirmPassword" value={pwForm.confirmPassword} onChange={handlePwChange} placeholder="Repeat new password" />
+              <PasswordField className="form-input" name="confirmPassword" value={pwForm.confirmPassword} onChange={handlePwChange} placeholder="Repeat new password" />
             </div>
             <button type="submit" className="btn-primary" disabled={savingPw} style={{ marginTop: 8, width: '100%' }}>
               {savingPw ? 'Updating...' : 'Update Password'}

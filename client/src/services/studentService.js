@@ -45,6 +45,12 @@ export const aptitudeApi = {
 };
 
 // Coding
+export const profileApi = {
+  get: () => request('GET', '/profile'),
+  update: (data) => request('PUT', '/profile', data),
+  changePassword: (currentPassword, newPassword) => request('PUT', '/profile/password', { currentPassword, newPassword }),
+};
+
 export const activityApi = {
   get: () => request('GET', '/activity'),
 };
